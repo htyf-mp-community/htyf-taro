@@ -1,6 +1,6 @@
 {
   "name": "@htyf-mp/taro-rn",
-  "version": "0.7.11",
+  "version": "0.7.12",
   "description": "Taro RN framework",
   "author": "O2Team",
   "license": "MIT",
@@ -39,7 +39,7 @@
   },
   "dependencies": {
     "@htyf-mp/taro-runtime-rn": "workspace:*",
-    "@tarojs/taro": "4.2.1",
+    "@tarojs/taro": "4.3.3",
     "base64-js": "1.5.1"
   },
   "devDependencies": {

@@ -53,7 +53,7 @@ const transform = async ({ src, filename, options }) => {
         },
         isConfigFile,
         plugins,
-        rn: rnConfig
+        htyf: rnConfig
       }
     }
   ]

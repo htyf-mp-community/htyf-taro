@@ -7,16 +7,19 @@
 ## 运行
 
 ```sh
-# 在仓库根目录安装依赖并构建本地包
-pnpm install
-pnpm --filter './packages/**' run build
+# 在独立克隆的 htyf-taro 根目录安装依赖并构建本地包
+pnpm install --frozen-lockfile
+pnpm build
 cd examples/taro
 pnpm check:playground
 pnpm typecheck
-pnpm dev:htyf
+pnpm build:htyf:mp --platform ios
+pnpm verify:htyf
 ```
 
-`dev:htyf` 会显示 HTYF CLI 菜单，可选择本地开发或真机调试。需要仅执行本地编译时：
+将 `ios` 换成 `android` 可打 Android 包。每次成功后会替换 `dist_htyf/`。从宿主仓库开发时，可直接在 `apps` 根目录运行 `pnpm build:taro:mp all`，分平台保留产物。详见[构建流程与排查记录](../../docs/htyf-miniapp-build.md)。
+
+`pnpm dev:htyf` 会显示 HTYF 菜单，可选择本地开发或真机调试。仅需编译独立 RN 入口时运行以下命令。
 
 ```sh
 pnpm bundle:ios
@@ -27,4 +30,4 @@ pnpm bundle:android
 
 ## 功能与限制
 
-启动进入源“项目”页，底部菜单与源 RN 版本一致：项目、全局、组件、接口、探索、关于，保留原图标、顺序及各页分类入口。保留旧迁移的适配及限制：旧 RNDevManager Bundle 不能在 HTYF 直接运行，BMap 依赖浏览器，设备能力与样式仍需真机验收。详见 [迁移记录](docs/playground-migration.md) 和 [兼容差异](docs/htyf-migration-gaps.md)。
+示例包含 296 条页面路由，默认进入“全局”页。底部菜单依次为全局、组件、接口、探索、关于。旧 RNDevManager Bundle 不能在 HTYF 直接运行，BMap 依赖浏览器，设备能力与样式仍需真机验收。详见 [迁移记录](docs/playground-migration.md) 和 [兼容差异](docs/htyf-migration-gaps.md)。

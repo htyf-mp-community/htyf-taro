@@ -87,7 +87,8 @@ function collectTaroPackageChanges(packageJson, targetVersion) {
     }
 
     for (const [name, version] of Object.entries(deps)) {
-      if (!name.startsWith(HTYF_TARO_PACKAGE_PREFIX)) {
+      // Taro UI follows its own release cycle.
+      if (!name.startsWith(HTYF_TARO_PACKAGE_PREFIX) || name === '@htyf-mp/taro-ui') {
         continue;
       }
 

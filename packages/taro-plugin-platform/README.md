@@ -1,50 +1,24 @@
-# `@htyf-mp/taro-plugin-platform`
+# @htyf-mp/taro-plugin-platform
 
-Taro 插件。用于支持编译为红糖云服端小程序。
+在 Taro 项目的 `config/index.ts` 中将 `@htyf-mp/taro-plugin-platform` 加入 `plugins`，使用配套的 RN runner、supporter 和 Re.Pack 配置。业务平台判断使用 `process.env.TARO_ENV === 'htyf'`。
 
-## 使用
+## 构建红糖小程序
 
-#### 1. 配置插件
+在项目根目录配置 `htyf.config.json` 的应用名称 `name`、标识 `appid` 和 HTTP(S) 资源目录 `assetsHost`。版本来自 `package.json`。
 
-```js
-// Taro 项目配置
-module.exports = {
-  // ...
-  plugins: [
-    '@htyf-mp/taro-plugin-platform'
-  ]
-}
+```sh
+# 交互菜单，支持本地开发、真机调试、打包及同步依赖
+pnpm exec taro build --type htyf
+
+# 非交互打包，使用当前版本，不修改 package.json
+pnpm exec taro build --type htyf --non-interactive --platform ios
+pnpm exec taro build --type htyf --non-interactive --platform android
 ```
 
-#### 2. 编译为红糖云服端小程序
+非交互模式也可以通过 `HTYF_BUILD_MODE=mp` 启用。每次成功打包都会替换 `dist_htyf/`，请分平台保存。独立 RN 构建使用 `HTYF_BUILD_MODE=native`，保留原生入口和 `--bundle-output`、`--assets-dest` 参数。
 
-```shell
-taro build --type htyf
-taro build --type htyf --watch
-```
+## 产物与分享
 
-#### 其它
+插件检查版本化的联邦入口、App 导出及依赖清单，再生成 `dist_htyf/app.json`、`manifest.json`、`dist.dgz` 和 `qrcode.png`。生产构建只生成本地文件。分享前将配置和压缩包分别上传至 `appUrlConfig`、`zipUrl` 指定的地址，再用[红糖云服 App](https://mp.dagouzhi.com/#download) 扫码。真机调试使用本机局域网地址，调试期间需保持服务运行。
 
-##### 平台判断
-
-```js
-if (process.TARO_ENV === 'htyf') {
-  // ...
-}
-```
-
-##### API
-
-支付宝 IOT 端小程序拓展了一些独有 API，可以通过 `Taro.iot.xxx` 来调用，例：
-
-```js
-Taro.htyf.test({})
-  .then(res => console.log(res))
-```
-
-
-## 打包与分享二维码
-
-选择“打包小程序”后，插件在 `dist_htyf` 中生成 `app.json`、`dist.dgz`，压缩成功后自动生成分享二维码 `qrcode.png`，并在终端显示分享链接和二维码。二维码包含本次构建的应用信息、版本和资源地址，扫码进入应用分享页。
-
-将配置和资源包分别上传到 `appUrlConfig`、`zipUrl` 地址后，使用 [红糖云服 App](https://mp.dagouzhi.com/#download) 扫码体验。每次重新打包会更新二维码，分享前请同步更新线上资源和展示的图片。
+[构建流程、排查记录与验收范围](../../docs/htyf-miniapp-build.md)

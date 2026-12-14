@@ -16,7 +16,7 @@ npm install
 npm run dev:htyf
 ```
 
-`dev:htyf` 和 `build:htyf` 当前都会进入平台菜单，再选择本地开发、真机调试或打包。打包读取 `htyf.config.json` 的应用标识与资源地址、`package.json` 的版本，输出到 `dist_htyf/`；请先核对模板配置。
+`dev:htyf` 和 `build:htyf` 进入平台菜单，可选择本地开发、真机调试或打包。使用本仓库配套插件和新版模板时，`pnpm build:htyf:mp --platform ios` 直接按 `package.json` 当前版本打包到 `dist_htyf/`。首次打包前请核对 `htyf.config.json` 的应用标识与资源地址。
 
 Taro 项目模板由 htyf-cli 的 `packages/cli/_taro_temp_` 维护。使用 `init` 前请确认已安装的 CLI 版本包含该模板。
 
@@ -36,6 +36,7 @@ Taro 项目模板由 htyf-cli 的 `packages/cli/_taro_temp_` 维护。使用 `in
 ```sh
 pnpm install
 pnpm build
+pnpm test:htyf
 pnpm test:packages
 pnpm verify:packages
 ```
@@ -44,6 +45,7 @@ pnpm verify:packages
 
 HTYF 专属业务文件使用 `.htyf.*`、平台配置使用 `htyf`；底层 RN 编译器兼容选项不能机械替换。独立 App、微信与 H5 仍需要各平台的构建环境和验收。
 
+- [Taro 4.3.3 构建红糖小程序、宿主加载与排查记录](docs/htyf-miniapp-build.md)
 - [平台插件说明](packages/taro-plugin-platform/README.md)
 - [示例说明](examples/taro/README.md)
 - [CLI](https://github.com/htyf-mp-community/htyf-cli)

@@ -1,0 +1,10 @@
+diff --git a/src/api/permissionDetails.ts b/src/api/permissionDetails.ts
+--- a/src/api/permissionDetails.ts
++++ b/src/api/permissionDetails.ts
+@@ -40,6 +40,5 @@
+ function resolveSettingsGuidance(
+   {
+-    platform,
+     foreground,
+     environmentSupported = true
+   }: PermissionDetailsSignals,

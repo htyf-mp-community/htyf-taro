@@ -1,158 +1,81 @@
-import { constants, copyFile } from 'node:fs'
-import { dirname, join } from 'node:path'
-// @ts-ignore
+import { copyFileSync, constants, mkdirSync, statSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { spawn } from 'node:child_process'
 import { previewDev, previewProd } from '@htyf-mp/taro-rn-supporter'
-import { spawn } from 'child_process'
-import * as fse from 'fs-extra'
 
 import buildComponent from './config/build-component'
 
-// 确认根目录下 metro.config.js index.js 是否存在
-const files = ['metro.config.js', 'index.js']
-function confirmFiles () {
-  files.forEach(file => {
-    const filePath = join(process.cwd(), file)
-    copyFile(join(__dirname, '..', 'templates', file), filePath, constants.COPYFILE_EXCL, err => {
-      if (err) {
-        if (err.code !== 'EEXIST') {
-          // 不重复生成配置文件
-          console.log(err)
-        }
-      } else {
-        console.log(`${file} created`)
-      }
-    })
-  })
+function confirmFiles (appPath: string) {
+  for (const file of ['metro.config.js', 'index.js']) {
+    try {
+      copyFileSync(join(__dirname, '..', 'templates', file), join(appPath, file), constants.COPYFILE_EXCL)
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error
+    }
+  }
 }
 
-const isWin = /^win/.test(process.platform)
-const npxCmd = isWin ? 'npx.cmd' : 'npx'
+export default async function build (appPath: string, config: any, onSpawnRunOk: (code: number) => void): Promise<any> {
+  if (config.isBuildNativeComp) return buildComponent(appPath, config)
 
-export default async function build (_appPath: string, config: any, onSpawnRunOk: (code: number) => void): Promise<any> {
-  process.env.TARO_ENV = 'htyf'
-  const isIos = config.deviceType === 'ios'
-  const cliParams:string[] = []
-  const alias = config.alias || {}
-  config.output = config.output || {}
-  // cli & config 参数透传
-  // if (config.resetCache) {
-    cliParams.push('--reset-cache')
-  // }
-  if (config.publicPath) {
-    process.env.PUBLIC_PATH = config.publicPath
+  const { isWatch, deviceType, remote, output = {} } = config
+  const action = isWatch ? 'start' : 'bundle'
+  const args = [action]
+  const platformOutput = (suffix: string) => output[deviceType + suffix]
+  const outputDir = resolve(appPath, config.outputRoot || 'dist')
+  const bundleOutput = resolve(appPath, config.bundleOutput || platformOutput('') || join(outputDir, 'index.bundle'))
+  const assetsDest = resolve(appPath, config.assetsDest || platformOutput('AssetsDest') || outputDir)
+  const env = {
+    ...process.env,
+    NODE_ENV: isWatch ? 'development' : 'production',
+    TARO_ENV: 'htyf',
+    APP_ALIAS_OPTIONS: encodeURI(JSON.stringify(config.alias || {})),
+    APP_EXPOSES_OPTIONS: remote ? JSON.stringify(remote) : '',
+    APP_ROOT_INDEX_PATH: remote ? join(appPath, 'index.js') : '',
+    ...(remote && { APP_ID: remote.appid, APP_VERSION: remote.version }),
+    ...(config.publicPath && { PUBLIC_PATH: config.publicPath }),
   }
-  // @ts-ignore
-  const onFinish = function (error?) {
-    if (typeof config.onBuildFinish === 'function') {
-      config.onBuildFinish({
-        error,
-        isWatch: config.isWatch
-      })
-    }
-    if (error instanceof Error) throw error
-  }
-  if (config.isBuildNativeComp) {
-    return buildComponent(
-      _appPath,
-      config
-    )
-  }
-  confirmFiles()
-  if (config.isWatch) {
-    if (config.port) {
-      cliParams.push('--port', config.port)
-    }
-    try {
-      spawn(npxCmd, [
-        'react-native',
-        'start',
-        // '--custom-log-reporter-path',
-        // '@htyf-mp/taro-rn-supporter/TerminalReporter'
-      ].concat(cliParams), {
-        stdio: 'inherit', shell: true,
-        env: {
-          ...process.env,
-          APP_ALIAS_OPTIONS: encodeURI(JSON.stringify(alias)),
-          APP_EXPOSES_OPTIONS: '',
-          APP_ROOT_INDEX_PATH: '',
-        },
-      })
-      if (config.qr) {
-        previewDev({
-          port: parseInt(config.port) || 8081,
-        })
-      }
-      onFinish(null)
-    } catch (e) {
-      console.error(e)
-      onFinish(e)
-    }
-  } else {
-    const defaultOutputDir = join(process.cwd(), config.outputRoot || 'dist')
-    const defaultBundleOutput = join(defaultOutputDir, 'index.bundle')
-    const bundleOutput = (config.bundleOutput ? config.bundleOutput : (isIos ? config.output.ios : config.output.android)) || defaultBundleOutput
-    fse.ensureDirSync(dirname(bundleOutput))
-    cliParams.push('--bundle-output', bundleOutput)
 
-    const sourcemapOutput = config.sourcemapOutput ? config.sourcemapOutput : (isIos ? config.output.iosSourcemapOutput : config.output.androidSourcemapOutput)
-    if (sourcemapOutput) {
-      cliParams.push('--sourcemap-output', sourcemapOutput)
-    }
-    const sourceMapUrl = config.sourceMapUrl ? config.sourceMapUrl : (isIos ? config.output.iosSourceMapUrl : config.output.androidSourceMapUrl)
-    if (sourceMapUrl) {
-      cliParams.push('--sourcemap-use-absolute-path', sourceMapUrl)
+  try {
+    confirmFiles(appPath)
+    if (config.resetCache) args.push('--reset-cache')
+    if (isWatch) {
+      if (config.port) args.push('--port', String(config.port))
+    } else {
+      mkdirSync(dirname(bundleOutput), { recursive: true })
+      mkdirSync(assetsDest, { recursive: true })
+      if (!remote) args.push('--entry-file', 'index.js')
+      args.push('--platform', deviceType, '--dev', 'false',
+        '--bundle-output', bundleOutput, '--assets-dest', assetsDest)
+      const sourcemap = config.sourcemapOutput || platformOutput('SourcemapOutput')
+      const sourceMapUrl = config.sourceMapUrl || platformOutput('SourceMapUrl')
+      const sourceRoot = config.sourcemapSourcesRoot || platformOutput('SourcemapSourcesRoot')
+      if (sourcemap) args.push('--sourcemap-output', sourcemap)
+      if (sourceMapUrl) args.push('--sourcemap-use-absolute-path', sourceMapUrl)
+      if (sourceRoot) args.push('--sourcemap-sources-root', sourceRoot)
     }
 
-    const sourcemapSourcesRoot = config.sourcemapSourcesRoot ? config.sourcemapSourcesRoot : (isIos ? config.output.iosSourcemapSourcesRoot : config.output.androidSourcemapSourcesRoot)
-    if (sourcemapSourcesRoot) {
-      cliParams.push('--sourcemap-sources-root', sourcemapSourcesRoot)
-    }
-
-    const assetsDest = (config.assetsDest ? config.assetsDest : (isIos ? config.output.iosAssetsDest : config.output.androidAssetsDest)) || defaultOutputDir
-    cliParams.push('--assets-dest', assetsDest)
-    fse.ensureDirSync(assetsDest)
-
-    try {
-      await new Promise<void>((resolve, reject) => {
-      const child = spawn(npxCmd, [
-        'react-native',
-        'bundle',
-        '--platform',
-        config.deviceType,
-        '--dev',
-        'false',
-        '--entry-file',
-        'index.js',
-      ].concat(cliParams), {
-        env: {
-          ...process.env,
-          APP_ALIAS_OPTIONS: encodeURI(JSON.stringify(alias)),
-          APP_EXPOSES_OPTIONS: process.env.APP_EXPOSES_OPTIONS || '',
-          APP_ROOT_INDEX_PATH: process.env.APP_ROOT_INDEX_PATH || '',
-        },
-        stdio: 'inherit', shell: true
-      })
+    // 使用项目安装的 CLI，避免 npx 下载其它版本或 shell 拆分含空格的路径。
+    const cli = require.resolve('@react-native-community/cli/build/bin.js', { paths: [appPath] })
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn(process.execPath, [cli, ...args], { cwd: appPath, stdio: 'inherit', env })
       child.once('error', reject)
-      child.once('close', (code) => {
-        console.log(`进程结束，退出码：${code}`)
+      child.once('close', (code, signal) => {
         if (code === 0) resolve()
-        else reject(new Error(`React Native bundle 构建失败，退出码：${code}`))
+        else reject(new Error(`React Native ${action} 构建失败: ${signal || code}`))
       })
-      if (config.qr) {
-        process.on('beforeExit', () => {
-          previewProd({
-            out: bundleOutput,
-            platform: config.deviceType,
-            assetsDest: assetsDest,
-          })
-        })
-      }
-      })
-      onSpawnRunOk?.(0)
-      onFinish(null)
-    } catch (e) {
-      console.error(e)
-      onFinish(e)
+      if (isWatch && config.qr) previewDev({ port: parseInt(config.port) || 8081 })
+    })
+
+    if (!isWatch && !remote) {
+      const stat = statSync(bundleOutput, { throwIfNoEntry: false })
+      if (!stat?.isFile() || !stat.size) throw new Error(`HTYF 原生 JS bundle 缺失或为空: ${bundleOutput}`)
+      if (config.qr) previewProd({ out: bundleOutput, platform: deviceType, assetsDest })
     }
+    onSpawnRunOk?.(0)
+  } catch (error) {
+    await config.onBuildFinish?.({ error, isWatch })
+    throw error
   }
+  await config.onBuildFinish?.({ error: null, isWatch })
 }

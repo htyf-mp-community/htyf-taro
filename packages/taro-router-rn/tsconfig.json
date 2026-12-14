@@ -12,6 +12,8 @@
     "declaration": true,
     "jsx": "react-jsx",
     "lib": ["ESNEXT"],
+    "moduleResolution": "bundler",
+    "customConditions": ["react-native-legacy-deep-imports"],
     "types": ["react-native", "node"],
     "strict": false,
     "noImplicitAny": false,

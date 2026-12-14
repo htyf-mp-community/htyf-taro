@@ -82,11 +82,8 @@ function isJSXSource (file: string, code: string) {
         'decorators-legacy'
       ]
     })
-    t.isNode(ast) && traverse(ast, {
-      'JSXElement|JSXFragment' (path) {
-        result = true
-        path.stop()
-      }
+    t.traverseFast(ast, node => {
+      if (t.isJSXElement(node) || t.isJSXFragment(node)) result = true
     })
   }
   return result

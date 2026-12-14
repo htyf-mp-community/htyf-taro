@@ -24,3 +24,18 @@ describe('app-loader', () => {
     expect(result.replace(/[ \t]+$/gm, '')).toMatchSnapshot()
   })
 })
+
+it('exports a component for the HTYF host and registers only standalone RN apps', () => {
+  const previous = process.env.APP_EXPOSES_OPTIONS
+  try {
+    process.env.APP_EXPOSES_OPTIONS = '{"name":"demo_v1"}'
+    expect(run()).toContain('export default Root()')
+    expect(run()).not.toContain('AppRegistry')
+    delete process.env.APP_EXPOSES_OPTIONS
+    expect(run()).toContain('AppRegistry.registerComponent(')
+    expect(run()).not.toContain('export default Root()')
+  } finally {
+    if (previous === undefined) delete process.env.APP_EXPOSES_OPTIONS
+    else process.env.APP_EXPOSES_OPTIONS = previous
+  }
+})

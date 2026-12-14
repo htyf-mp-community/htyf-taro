@@ -5,7 +5,11 @@ const assert = require('node:assert/strict')
 const ts = require('typescript')
 const root = path.resolve(__dirname, '..')
 const source = path.join(root, 'src/playground')
-const pending = JSON.parse(fs.readFileSync(path.join(root, '.htyf-migration/pending-source-state.json')))
+// 独立示例使用已提交的迁移清单。拆分仓库前已移除源项目首页。
+const inventory = fs.readFileSync(path.join(root, 'docs/playground-migration.md'), 'utf8')
+const sourceRoutes = [...inventory.matchAll(/→ `(playground\/pages\/[^`]+)`/g)].map(match => match[1])
+  .filter(route => route !== 'playground/pages/home/index')
+assert.equal(sourceRoutes.length, 296, 'source route inventory changed')
 const routesText = fs.readFileSync(path.join(source, 'routes.ts'), 'utf8')
 const routes = JSON.parse(routesText.slice(routesText.indexOf('=') + 1))
 const failures = []
@@ -13,7 +17,7 @@ const suffixes = ['', '.htyf.tsx', '.htyf.ts', '.htyf.scss', '.tsx', '.ts', '.js
 const resolve = p => suffixes.some(ext => fs.existsSync(p + ext) && fs.statSync(p + ext).isFile())
 const files = fs.readdirSync(source, { recursive: true }).filter(f => fs.statSync(path.join(source, f)).isFile())
 assert.equal(new Set(routes).size, routes.length, 'duplicate routes')
-for (const route of pending.routes) assert(routes.includes('playground/' + route), 'missing source route: ' + route)
+for (const route of sourceRoutes) assert(routes.includes(route), 'missing source route: ' + route)
 for (const route of routes) assert(resolve(path.join(root, 'src', route)), 'missing page: ' + route)
 for (const file of files) {
   assert(!file.includes('.rn.'), 'HTYF business file still uses .rn: ' + file)
@@ -39,10 +43,10 @@ function checkTabs() {
   const mod = { exports: {} }
   new Function('require', 'module', 'exports', code)(() => ({ playgroundPages: routes }), mod, mod.exports)
   const config = mod.exports.default
-  assert.equal(config.pages[0], 'playground/pages/home/index', 'source project must remain the launch page')
+  assert.equal(config.pages[0], 'playground/pages/global/index', 'global tab must remain the launch page')
   assert(!config.pages.includes('pages/playground/index'), 'extra landing menu must not return')
   const sourceTabs = [
-    ['项目', 'home', 'system'], ['全局', 'global', 'cycle'],
+    ['全局', 'global', 'cycle'],
     ['组件', 'components', 'components'], ['接口', 'apis', 'ring'],
     ['探索', 'explore', 'painted-eggshell'], ['关于', 'about', 'user']
   ]

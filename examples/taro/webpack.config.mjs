@@ -2,7 +2,6 @@
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import fse from 'fs-extra';
 import webpack from 'webpack';
 import TerserPlugin from 'terser-webpack-plugin';
 import * as Repack from '@callstack/repack';
@@ -19,20 +18,7 @@ const require = createRequire(import.meta.url);
 /** 从示例解析依赖，兼容 pnpm 提升和本地 workspace 链接。 */
 const resolvePackageDir = name => path.dirname(require.resolve(`${name}/package.json`));
 
-// 微前端暴露配置，通常为JSON字符串
-const appExposesOptions = process.env.APP_EXPOSES_OPTIONS;
-const appAliasOptions = process.env.APP_ALIAS_OPTIONS;
-
-// 读取package.json，获取应用基本信息
-const pkg = fse.readJsonSync(path.join(__dirname, './package.json'));
-// 读取依赖共享配置
-const dependencies = fse.readJsonSync(require.resolve('@htyf-mp/taro-plugin-platform/shared-output.json'));
-
-// 记录构建时间戳
-const time = Date.now();
-
-const version = process.env.APP_VERSION;
-const appid = process.env.APP_ID;
+const dependencies = require('@htyf-mp/taro-plugin-platform/shared-output.json');
 
 // 构建Module Federation共享依赖对象
 const sharedObj = {};
@@ -41,10 +27,9 @@ for (const key in dependencies) {
   sharedObj[key] = {
     /** 是否运行为单例 */
     singleton: true,
-    /** host模式下必须为true，微应用为false */
-    // eager: true,
     eager: true,
-    version: `${version}`,
+    version,
+    requiredVersion: version,
   };
 }
 
@@ -60,31 +45,15 @@ export default async (env = {}) => {
   const context = env.context || __dirname;
   // 获取Repack的resolve配置
   const _options = Repack.getResolveOptions(platform);
-  // 解析微前端相关配置
-  let mpOptions = {};
-  let aliasOptions = {};
-  if (appAliasOptions) {
-    aliasOptions = JSON.parse(decodeURI(appAliasOptions));
-  }
-  if (appExposesOptions) {
-    mpOptions = JSON.parse(decodeURI(appExposesOptions));
-  }
-  console.log('\n');
-  console.log('=====mpOptions=====');
-  console.log('env:', env);
-  console.log('\n');
-  console.log('context:', context);
-  console.log('\n');
-  console.log('entry:', entry);
-  console.log('\n');
-  console.log(JSON.stringify(mpOptions, null, 2));
-  console.log('\n');
-  console.log('=====mpOptions=====');
-  console.log('\n');
+  const aliasOptions = JSON.parse(decodeURI(process.env.APP_ALIAS_OPTIONS || '{}'));
+  const mpOptions = JSON.parse(process.env.APP_EXPOSES_OPTIONS || '{}');
+  const { appid = process.env.APP_ID, version = process.env.APP_VERSION } = mpOptions;
+  const time = Date.now();
   // 基础Webpack配置
   const mpConfig = {
     context,
-    entry,
+    // 联邦容器由 ModuleFederationPlugin 自行注册，无需第二个 RN 主入口。
+    entry: mpOptions.exposes ? {} : entry,
     resolve: {
       ..._options,
       // 保留 workspace 链接路径，让 Taro loader/resolver 识别包内占位入口。
@@ -100,6 +69,7 @@ export default async (env = {}) => {
           '@htyf-mp/taro-router-rn',
           '@htyf-mp/taro-components-rn',
         ].map(name => [name, resolvePackageDir(name)])),
+        '@react-native/asset-utils$': require.resolve('@react-native/asset-utils'),
         "react-native": resolvePackageDir('react-native'),
         "react-native-svg": resolvePackageDir('react-native-svg'),
       },
@@ -178,8 +148,7 @@ export default async (env = {}) => {
         exposes: mpOptions.exposes,
         shared: {
           ...sharedObj,
-          react: { singleton: true, eager: true },
-          'react-native': { singleton: true, eager: true },
+          react: { singleton: true, eager: true, requiredVersion: require('react/package.json').version },
         },
         shareStrategy: 'loaded-first',
       } : {
@@ -189,8 +158,7 @@ export default async (env = {}) => {
         remotes: {},
         shared: {
           ...sharedObj,
-          react: { singleton: true, eager: true },
-          'react-native': { singleton: true, eager: true },
+          react: { singleton: true, eager: true, requiredVersion: require('react/package.json').version },
         },
         shareStrategy: 'loaded-first',
       }),
@@ -209,7 +177,7 @@ export default async (env = {}) => {
     );
     mpConfig.plugins.push(
       new webpack.optimize.LimitChunkCountPlugin({
-        maxChunks: 2, // 限制最大chunk数，便于远程加载
+        maxChunks: 1, // 将页面和容器合并为单个宿主入口
       })
     );
     mpConfig.output = {

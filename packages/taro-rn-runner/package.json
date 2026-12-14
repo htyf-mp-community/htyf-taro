@@ -1,6 +1,6 @@
 {
   "name": "@htyf-mp/taro-rn-runner",
-  "version": "0.7.11",
+  "version": "0.7.12",
   "description": "ReactNative build tool for taro",
   "author": "O2Team",
   "license": "MIT",
@@ -46,7 +46,7 @@
     "@rollup/plugin-json": "^6.1.0",
     "@rollup/plugin-node-resolve": "^15.2.3",
     "@rollup/plugin-replace": "^5.0.5",
-    "@tarojs/helper": "4.2.1",
+    "@tarojs/helper": "4.3.3",
     "acorn": "^8.11.3",
     "acorn-jsx": "^5.3.2",
     "fs-extra": "^11.2.0",
@@ -55,11 +55,11 @@
   },
   "devDependencies": {
     "@rnx-kit/metro-resolver-symlinks": "^0.1.36",
-    "@tarojs/components": "4.2.1",
-    "@tarojs/taro": "4.2.1",
+    "@tarojs/components": "4.3.3",
+    "@tarojs/taro": "4.3.3",
     "@types/react": "19.3.0",
-    "babel-plugin-transform-react-jsx-to-rn-stylesheet": "4.2.0",
-    "babel-preset-taro": "4.2.1",
+    "babel-plugin-transform-react-jsx-to-rn-stylesheet": "4.3.3",
+    "babel-preset-taro": "4.3.3",
     "expo": "58.1.2",
     "expo-file-system": "58.0.17",
     "query-string": "^9.0.0",
@@ -69,7 +69,7 @@
     "rollup": "^4.16.4"
   },
   "peerDependencies": {
-    "babel-preset-taro": "4.2.0",
+    "babel-preset-taro": "4.3.3",
     "expo": "58.1.2",
     "react": "19.3.1",
     "react-native": "0.88.2"

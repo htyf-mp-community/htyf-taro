@@ -19,6 +19,7 @@
     "publish:changed": "node scripts/lerna.mjs changed",
     "verify:packages": "node scripts/audit-packages.mjs",
     "pack:packages": "pnpm build && pnpm verify:packages",
+    "test:htyf": "node --test scripts/taro-build.test.mjs packages/taro-plugin-platform/tests/*.test.cjs",
     "test:packages": "node --test scripts/package-files.test.mjs"
   },
   "devDependencies": {
@@ -32,6 +33,9 @@
     "vitest": "^3.0.0"
   },
   "pnpm": {
+    "patchedDependencies": {
+      "react-native-nitro-geolocation@2.1.0": "patches/react-native-nitro-geolocation+2.1.0.patch"
+    },
     "overrides": {
       "@types/minimatch": "5.1.2"
     }

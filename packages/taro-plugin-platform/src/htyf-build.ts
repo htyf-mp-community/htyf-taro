@@ -1,271 +1,139 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import chalk from 'chalk';
 import * as fse from 'fs-extra'
-import * as superstatic from 'superstatic'
-import QRCode from 'qrcode';
-import AdmZip from 'adm-zip';
-import portfinder from 'portfinder';
-import boxen from 'boxen';
-import gradient from 'gradient-string';
-import si from 'systeminformation';
+import { server as createServer } from 'superstatic'
+import QRCode from 'qrcode'
+import AdmZip from 'adm-zip'
+import portfinder from 'portfinder'
+import si from 'systeminformation'
 
-export async function mpBuildShell(workspaceRoot: string, mode: 'debug' | 'build') {
-
-  const packageInfo = JSON.parse(fs.readFileSync(path.join(workspaceRoot, 'package.json'), {
-    encoding: 'utf8'
-  }))
-  const projectConfig = JSON.parse(fs.readFileSync(path.join(workspaceRoot, 'htyf.config.json'), {
-    encoding: 'utf8'
-  }))
-  const { version } = packageInfo
-  const { appid, name, assetsHost } = projectConfig
-
-  console.info(`开始构建小程序包...`);
-  console.info(`应用: ${name}`);
-  console.info(`应用ID: ${appid}`);
-  console.info(`版本: ${version}`);
-  console.info(`项目类型: app`);
-  
-  // ========== 参数验证 ==========
-  if (!name || !appid || !version) {
-    throw new Error('缺少必需的应用信息: name, appid, version');
+function readAppInfo(workspaceRoot: string) {
+  const { version } = fse.readJsonSync(path.join(workspaceRoot, 'package.json'))
+  const { appid, name, assetsHost } = fse.readJsonSync(path.join(workspaceRoot, 'htyf.config.json'))
+  if (typeof name !== 'string' || !name.trim() || typeof appid !== 'string' || !/^[\w-]+$/.test(appid)) {
+    throw new Error('请检查 htyf.config.json 的 name 和 appid（仅字母、数字、下划线、短横线）')
   }
-  
-  // ========== 目录准备 ==========
+  if (typeof version !== 'string' || !/^\d+(\.\d+)*$/.test(version)) {
+    throw new Error('请检查 package.json 的 version，例如 1.0.1')
+  }
+  return { name, appid, version, assetsHost }
+}
 
-  // 创建输出目录（最终构建产物存放位置）
-  const mpInputPath = path.join(workspaceRoot, 'dist');
-  const mpOutputPath = path.join(workspaceRoot, 'dist_htyf');
-  await fse.remove(mpOutputPath)
-  await fse.ensureDir(mpOutputPath)
+function getAssetsHost(value: string): string {
+  const url = URL.canParse(value) ? new URL(value) : null
+  if (!url || !['http:', 'https:'].includes(url.protocol) || url.search || url.hash || url.username || url.password) {
+    throw new Error('htyf.config.json 的 assetsHost 应为 HTTP(S) 资源目录地址')
+  }
+  return url.href.replace(/\/+$/, '')
+}
 
-  // 构建 app.json 配置
-  const appType = 'app'
+function checkFile(directory: string, name: string) {
+  const file = path.join(directory, name)
+  const stat = fs.statSync(file, { throwIfNoEntry: false })
+  if (!stat?.isFile() || !stat.size) throw new Error(`HTYF 构建产物缺失或为空: ${file}`)
+  return file
+}
+
+// 宿主使用容器名加载 ./App。普通 RN index.bundle 无法替代联邦入口。
+function validateRemote(directory: string, scriptId: string) {
+  const filename = `${scriptId}.bundle`
+  checkFile(directory, filename)
+  const manifest = fse.readJsonSync(checkFile(directory, 'manifest.json'))
+  if (!manifest?.packages || typeof manifest.packages !== 'object' || Array.isArray(manifest.packages)) {
+    throw new Error('manifest.json 缺少原生依赖清单 packages')
+  }
+  const mf = fse.readJsonSync(checkFile(directory, 'mf-manifest.json'))
+  const app = mf.exposes?.find(item => (item.path || item.name) === './App' || (item.path || item.name) === 'App')
+  if (mf.name !== scriptId || mf.metaData?.globalName !== scriptId || mf.metaData?.remoteEntry?.name !== filename || !app) {
+    throw new Error(`mf-manifest.json 必须包含 ${filename} 和 App 导出`)
+  }
+  for (const chunk of [...(app.assets?.js?.sync || []), ...(app.assets?.js?.async || [])]) {
+    checkFile(directory, chunk)
+  }
+}
+
+export async function mpBuildShell(workspaceRoot: string, mode: 'debug' | 'build', inputPath = path.join(workspaceRoot, 'dist')) {
+  const { name, appid, version, assetsHost } = readAppInfo(workspaceRoot)
+  const scriptId = getMiniAppScriptId(appid, version)
+  validateRemote(inputPath, scriptId)
+
+  const debug = mode === 'debug'
+  const host = debug ? (await validateNetworkConfig())?.host : undefined
+  if (debug && !host) throw new Error('真机调试无法获取本机 IPv4 地址')
+  const port = debug ? await portfinder.getPortPromise() : undefined
+  const baseUrl = debug ? `http://${host}:${port}` : getAssetsHost(assetsHost)
   const appJson = {
     rotate: 'portrait',
-    type: appType,  // 支持 app / game / web 等类型
+    type: 'app',
     engines: '2.0.0',
-    name: name,
+    name,
     appid,
     version,
-    appUrlConfig: `${assetsHost}/app.json`,
-    zipUrl: `${assetsHost}/dist.dgz`
-  };
-  
-  // 输出路径配置
-  let distConfigPath = path.join(mpOutputPath, 'app.json');  // 最终输出目录
-  let distPackagePath = path.join(mpOutputPath, 'dist.dgz');  // 最终压缩包路径
-
-  // ========== 清空输出目录 ==========
-  // 确保每次构建都是干净的状态，避免旧文件残留
-  console.info('清空输出目录...');
-  
-  // ========== 执行构建 ==========
-  try {
- 
-    // ========== 打包最终产物 ==========
-    // 将 app.json 复制到输出目录
-    await fse.ensureDir(mpOutputPath);
-    await fse.writeJson(path.join(workspaceRoot, '/dist/app.json'), appJson, { spaces: 2 });
-    await fse.writeJson(path.join(mpOutputPath, 'app.json'), appJson, { spaces: 2 });
-    try {
-      fse.copyFileSync(path.join(workspaceRoot, 'dist/manifest.json'), path.join(mpOutputPath, 'manifest.json'));
-    } catch (error) {
-      
-    }
-
-    // 压缩输出目录为最终包
-    const zipPath = await handleZip(mpInputPath, distPackagePath);
-    console.log(`压缩包已创建: ${zipPath}`);
-    await generateBuildQrCode(mpOutputPath, appJson);
-
-    if (mode === 'debug') {
-      // ========== 启动调试服务器 ==========
-      const host = (await validateNetworkConfig())?.host;
-      const port = await portfinder.getPortPromise();  // 自动查找可用端口
-
-      const hostUrl = `http://${host}:${port}`;
-
-      // 创建静态文件服务器
-      const app = superstatic.server({
-        port: port,
-        // @ts-ignore
-        address: host,
-        cwd: mpOutputPath  // 服务器根目录
-      });
-
-      // 启动服务器
-      app.listen(function () {
-        // const address = server.address();
-
-        // ========== 生成调试配置 ==========
-        // 构建调试用的 URL
-        const debugerAppUrlConfig = `${hostUrl}/app.json`;
-        const debugerZip = `${hostUrl}/dist.dgz`;
-        
-        // 构建调试参数
-        const args = {
-          ...appJson,
-          development: true,  // 标记为开发模式
-          "name": appJson.name,
-          "appid": appJson.appid,
-          "version": appJson.version,
-          appUrlConfig: debugerAppUrlConfig,
-          zipUrl: debugerZip,
-        };
-
-        const debugerAppJson = {
-          ...appJson,
-          appUrlConfig: debugerAppUrlConfig,
-          zipUrl: debugerZip,
-        };
-
-        // 更新 app.json 文件，写入调试 URL
-        fse.writeJSONSync(`${distConfigPath}`, debugerAppJson);
-
-        // 生成调试二维码 URL
-        const qrcodeUrl = `https://mp.dagouzhi.com/share?data=${encodeURIComponent(JSON.stringify(debugerAppJson))}`;
-
-        // ========== 显示调试信息 ==========
-        console.log('\n');
-        // @ts-ignore
-        const _boxen = typeof boxen === 'function' ? boxen : boxen.default;
-        // @ts-ignore
-        const _chalk = typeof chalk.cyan === 'function' ? chalk : chalk.default;
-        console.log(_boxen(
-          gradient.rainbow('小程序真机调试') + '\n\n' +
-          _chalk.cyan('服务器地址: ') + _chalk.white(`${hostUrl}`) + '\n' +
-          _chalk.cyan('应用名称: ') + _chalk.white(appJson.name) + '\n' +
-          _chalk.cyan('应用ID: ') + _chalk.white(appJson.appid) + '\n' +
-          _chalk.cyan('版本: ') + _chalk.white(appJson.version),
-          {
-            padding: 1,
-            margin: 1,
-            borderStyle: 'round',
-            borderColor: 'cyan'
-          }
-        ));
-
-        // 显示调试配置 JSON
-        console.log('\n' + _chalk.yellow('调试配置:'));
-        console.log(JSON.stringify(args, undefined, 2));
-
-        // 显示调试链接
-        console.log('\n' + _chalk.green('调试链接:'));
-        console.log(qrcodeUrl);
-
-        // 显示二维码
-        console.log('\n' + _chalk.blue('二维码:'));
-        printQrcode(qrcodeUrl);
-
-        console.info('调试服务器已启动，按 Ctrl+C 停止');
-      });
-
-    }
-    return zipPath;
-  } catch (error) {
-    console.error(`小程序构建失败: ${error}`);
-    throw error;
+    appUrlConfig: `${baseUrl}/app.json`,
+    zipUrl: `${baseUrl}/dist.dgz`
   }
+
+  // 先完成压缩和二维码生成，再替换上次成功的输出。
+  const outputPath = path.join(workspaceRoot, 'dist_htyf')
+  const staging = await fs.promises.mkdtemp(path.join(workspaceRoot, '.htyf-output-'))
+  const shareUrl = `https://mp.dagouzhi.com/share?data=${encodeURIComponent(JSON.stringify(appJson))}`
+  try {
+    await fse.writeJson(path.join(inputPath, 'app.json'), appJson, { spaces: 2 })
+    for (const name of ['app.json', 'manifest.json']) {
+      await fse.copyFile(path.join(inputPath, name), path.join(staging, name))
+    }
+    await handleZip(inputPath, path.join(staging, 'dist.dgz'))
+    await QRCode.toFile(path.join(staging, 'qrcode.png'), shareUrl, { scale: 6, margin: 4 })
+    await fse.move(staging, outputPath, { overwrite: true })
+  } finally {
+    await fse.remove(staging)
+  }
+
+  const zipPath = path.join(outputPath, 'dist.dgz')
+  console.log(`压缩包已创建: ${zipPath}`)
+  if (debug) {
+    const server = createServer({ port, hostname: host, cwd: outputPath })
+    await new Promise<void>((resolve, reject) => {
+      server.listen(() => {
+        console.log(`调试服务器已启动: ${baseUrl}，按 Ctrl+C 停止`)
+        resolve()
+      }).once('error', reject)
+    })
+  }
+  console.log(`分享二维码已生成: ${path.join(outputPath, 'qrcode.png')}`)
+  console.log(`分享链接: ${shareUrl}`)
+  await printQrcode(shareUrl)
+  return zipPath
 }
 
-export async function getAppExposesOptions(workspaceRoot: string) {
-  const packageInfo = JSON.parse(fs.readFileSync(path.join(workspaceRoot, 'package.json'), {
-    encoding: 'utf8'
-  }))
-  const projectConfig = JSON.parse(fs.readFileSync(path.join(workspaceRoot, 'htyf.config.json'), {
-    encoding: 'utf8'
-  }))
-  const { version } = packageInfo
-  const { appid } = projectConfig
-  const scriptName = getMiniAppScriptId(appid, version);
-  const mpOptions = {
-    name: scriptName,
-    filename: `${scriptName}.bundle`,
-    exposes: {
-      "App": "@htyf-mp/taro-rn-supporter/entry-file.js"
-    },
-    outputPath: path.join(workspaceRoot, 'dist'),  // webpack 构建输出目录
-    extraChunksPath: path.join(workspaceRoot, 'dist'),
-    manifest: path.join(workspaceRoot, 'dist', 'manifest.json'),
-    appid,
-    version,
-  }
+export async function getAppExposesOptions(workspaceRoot: string, outputPath = path.join(workspaceRoot, 'dist'), debug = false) {
+  const { version, appid, assetsHost } = readAppInfo(workspaceRoot)
+  if (!debug) getAssetsHost(assetsHost)
+  const scriptName = getMiniAppScriptId(appid, version)
   return {
-    APP_EXPOSES_OPTIONS: mpOptions,
-    APP_ROOT_INDEX_PATH: path.join(workspaceRoot, 'index.js'),
+    APP_EXPOSES_OPTIONS: {
+      name: scriptName,
+      filename: `${scriptName}.bundle`,
+      exposes: { './App': '@htyf-mp/taro-rn-supporter/entry-file.js' },
+      outputPath,
+      extraChunksPath: outputPath,
+      manifest: path.join(outputPath, 'manifest.json'),
+      appid,
+      version,
+    },
   }
 }
 
-/**
- * 在构建输出目录生成应用分享页二维码。
- *
- * @param {string} outputPath - 构建输出目录
- * @param {object} appJson - 应用配置对象
- * @returns {Promise<void>}
- */
-async function generateBuildQrCode(outputPath: string, appJson: any) {
-  const shareUrl = `https://mp.dagouzhi.com/share?data=${encodeURIComponent(JSON.stringify(appJson))}`;
-  const qrFilePath = path.join(outputPath, 'qrcode.png');
-  await QRCode.toFile(qrFilePath, shareUrl, { scale: 6, margin: 4 });
-  console.log(`分享二维码已生成: ${qrFilePath}`);
-  console.log(`分享链接: ${shareUrl}`);
-  await printQrcode(shareUrl);
-}
-
-export async function handleZip(inputPath, outputPath) {
-  console.info(`开始压缩文件夹: ${inputPath}`);
-  console.info(`输出文件: ${outputPath}`);
-
-  // 验证输入路径是否存在
-  if (!(await fse.pathExists(inputPath))) {
-    throw new Error(`输入路径不存在: ${inputPath}`);
+export async function handleZip(inputPath: string, outputPath: string) {
+  const archive = new AdmZip()
+  await archive.addLocalFolderPromise(inputPath, {
+    filter: (name: string) => !name.endsWith('.map')
+  })
+  if (!archive.getEntry('app.json') || !archive.getEntries().some(entry => entry.entryName.endsWith('.bundle') && entry.header.size)) {
+    throw new Error('HTYF 压缩包缺少 app.json 或 bundle')
   }
-
-  // 验证是否为目录
-  const stats = await fse.stat(inputPath);
-  if (!stats.isDirectory()) {
-    throw new Error(`输入路径不是目录: ${inputPath}`);
-  }
-
-  // 检查目录是否为空
-  const files = await fse.readdir(inputPath);
-  console.debug(`目录内容: ${files.length} 个文件/文件夹`);
-
-  if (files.length === 0) {
-    console.warn(`警告: 目录为空，将创建空的zip文件`);
-  }
-
-  const zipPath = outputPath;
-  const admzip = new AdmZip();
-
-  try {
-    // 添加目录到 ZIP，过滤 .map 文件（源码映射文件，不需要打包）
-    await admzip.addLocalFolderPromise(inputPath, {
-      filter: (filename) => {
-        if (filename.endsWith('.map')) {
-          console.debug(`过滤文件: ${filename}`);
-          return false;
-        }
-        console.debug(`添加文件: ${filename}`);
-        return true;
-      }
-    });
-
-    // 写入 ZIP 文件
-    await admzip.writeZipPromise(zipPath);
-    console.log(`压缩完成: ${zipPath}`);
-
-    // 显示压缩包大小
-    const zipStats = await fse.stat(zipPath);
-    console.info(`ZIP文件大小: ${(zipStats.size)}`);
-
-    return zipPath;
-  } catch (error) {
-    console.error(`压缩失败: ${error}`);
-    throw error;
-  }
+  await archive.writeZipPromise(outputPath)
+  return outputPath
 }
 
 /**
@@ -274,8 +142,8 @@ export async function handleZip(inputPath, outputPath) {
  * @param {string} version - 版本号
  * @returns {string} 脚本ID
  */
-export function getMiniAppScriptId(appid, version) {
-  return `${appid}_v${version?.replace(/\./gi, '_')}`;
+export function getMiniAppScriptId(appid: string, version: string) {
+  return `${appid}_v${version.replace(/\./g, '_')}`
 }
 
 /**
@@ -284,28 +152,28 @@ export function getMiniAppScriptId(appid, version) {
  */
 export async function printQrcode(url: string) {
   try {
-    let terminalStr = await QRCode.toString(url, { type: 'terminal', small: true });
-    console.log(terminalStr);
+    const terminalStr = await QRCode.toString(url, { type: 'terminal', small: true })
+    console.log(terminalStr)
   } catch (error) {
-    console.error(`生成二维码失败: ${error}`);
+    console.error(`生成二维码失败: ${error}`)
   }
 }
 
 
 export async function validateNetworkConfig() {
   try {
-    const networkInfo = await si.networkInterfaces();
-    const defaultNet = networkInfo?.find(i => i.default);
+    const networkInfo = await si.networkInterfaces()
+    const defaultNet = networkInfo?.find(i => i.default)
 
     if (!defaultNet || !defaultNet.ip4) {
-      return { isValid: false, error: '无法获取网络配置' };
+      return { isValid: false, error: '无法获取网络配置' }
     }
 
     return {
       isValid: true,
       host: defaultNet.ip4,
       interface: defaultNet.iface
-    };
+    }
   } catch (error) {
     console.error(error)
   }

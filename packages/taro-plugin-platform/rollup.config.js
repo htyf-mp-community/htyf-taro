@@ -1,24 +1,21 @@
-const { join } = require('path')
+const { join, isAbsolute } = require('node:path')
 const typescript = require('rollup-plugin-typescript2')
 const cwd = __dirname
 
 const base = {
-  external: [
-    '@tarojs/shared',
-    '@tarojs/service',
-    '@tarojs/plugin-platform-alipay/dist/runtime-utils'
-  ],
+  external: id => !id.startsWith('.') && !isAbsolute(id),
   plugins: [typescript({
     useTsconfigDeclarationDir: true
   })]
 }
 
 // 供 CLI 编译时使用的 Taro 插件入口
-const comileConfig = {
+const compileConfig = {
   input: join(cwd, 'src/index.ts'),
   output: {
     file: join(cwd, 'dist/index.js'),
     format: 'cjs',
+    interop: 'auto',
     sourcemap: true,
     exports: 'named'
   },
@@ -36,4 +33,4 @@ const runtimeConfig = {
   ...base
 }
 
-module.exports = [comileConfig, runtimeConfig]
+module.exports = [compileConfig, runtimeConfig]

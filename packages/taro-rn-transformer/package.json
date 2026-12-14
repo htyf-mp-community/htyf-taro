@@ -1,6 +1,6 @@
 {
   "name": "@htyf-mp/taro-rn-transformer",
-  "version": "0.7.11",
+  "version": "0.7.12",
   "description": "Taro RN 入口文件处理",
   "author": "O2Team",
   "license": "MIT",
@@ -35,13 +35,16 @@
     "@babel/parser": "^7.24.4",
     "@babel/traverse": "^7.24.1",
     "@babel/types": "^7.24.0",
-    "@tarojs/helper": "4.2.1",
+    "@tarojs/helper": "4.3.3",
     "lodash": "^4.17.21",
     "mime-types": "^2.1.35",
     "mkdirp": "^1.0.4",
     "normalize-path": "^3.0.0"
   },
   "devDependencies": {
+    "@babel/plugin-transform-modules-commonjs": "7.29.7",
+    "@babel/preset-typescript": "7.29.7",
+    "babel-jest": "29.7.0",
     "@types/lodash": "4.17.27",
     "@types/mime-types": "^2.1.4"
   },

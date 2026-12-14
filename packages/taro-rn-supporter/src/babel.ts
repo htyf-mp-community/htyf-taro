@@ -20,15 +20,11 @@ function parseDefineConst (defineConstants: Record<string, string>) {
 }
 
 function getEnv (config: IProjectConfig) {
-  const envConst = {
-    'process.env.TARO_ENV': PLATFORM_TYPE.RN,
-    'process.env.TARO_PLATFORM': PLATFORM_TYPE.RN,
-  }
+  const envConst: Record<string, string> = {}
 
   if (config.env) {
     for (const [key, value] of Object.entries(config.env)) {
       try {
-    // @ts-ignore
         envConst[`process.env.${key}`] = JSON.parse(value)
       } catch {
         console.error('env环境配置有误' + value)
@@ -36,19 +32,21 @@ function getEnv (config: IProjectConfig) {
     }
   }
 
-  const nodeEnv = process.env.NODE_ENV || 'production'
-    // @ts-ignore
-  envConst['process.env.NODE_ENV'] = config.env?.NODE_ENV || nodeEnv === 'development' ? 'development' : 'production'
-
-  return envConst
+  // 业务按红糖目标编译，渲染器和样式转换仍然使用 RN 语义。
+  return {
+    ...envConst,
+    'process.env.TARO_ENV': 'htyf',
+    'process.env.TARO_PLATFORM': PLATFORM_TYPE.RN,
+    'process.env.NODE_ENV': envConst['process.env.NODE_ENV'] || process.env.NODE_ENV || 'production'
+  }
 }
 
 function getDefineConstants (config: IProjectConfig) {
   const env = getEnv(config)
-  const constantsToParse = config.htyfconfig?.defineConstants || config?.defineConstants
+  const constantsToParse = { ...config.defineConstants, ...config.htyf?.defineConstants }
 
   return {
-    ...(constantsToParse ? parseDefineConst(constantsToParse) : {}),
+    ...parseDefineConst(constantsToParse),
     ...env
   }
 }

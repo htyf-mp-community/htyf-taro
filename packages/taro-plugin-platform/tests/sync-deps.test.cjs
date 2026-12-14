@@ -22,6 +22,7 @@ test('dependency sync updates published versions without replacing workspace lin
   fs.writeFileSync(file, JSON.stringify({
     dependencies: {
       '@htyf-mp/taro-rn': 'workspace:*',
+      '@htyf-mp/taro-ui': '^0.0.2',
       '@htyf-mp/taro-rn-supporter': '^0.1.0',
       'react-native-reanimated': '4.6.0',
       'react-native-worklets': '0.12.2',
@@ -32,7 +33,8 @@ test('dependency sync updates published versions without replacing workspace lin
 
   const dependencies = JSON.parse(fs.readFileSync(file, 'utf8')).dependencies;
   assert.equal(dependencies['@htyf-mp/taro-rn'], 'workspace:*');
-  assert.equal(dependencies['@htyf-mp/taro-rn-supporter'], '0.7.5');
-  assert.equal(dependencies['react-native-reanimated'], '4.7.1');
-  assert.equal(dependencies['react-native-worklets'], '0.13.0');
+  assert.equal(dependencies['@htyf-mp/taro-ui'], '^0.0.2');
+  assert.equal(dependencies['@htyf-mp/taro-rn-supporter'], require('../package.json').version);
+  assert.equal(dependencies['react-native-reanimated'], require('../shared-output.json')['react-native-reanimated']);
+  assert.equal(dependencies['react-native-worklets'], require('../shared-output.json')['react-native-worklets']);
 });

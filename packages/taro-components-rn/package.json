@@ -1,6 +1,6 @@
 {
   "name": "@htyf-mp/taro-components-rn",
-  "version": "0.7.11",
+  "version": "0.7.12",
   "description": "React Native 基础组件",
   "author": "O2Team",
   "license": "MIT",
@@ -38,7 +38,7 @@
   "dependencies": {
     "@ant-design/react-native": "5.4.3",
     "@htyf-mp/taro-router-rn": "workspace:*",
-    "@tarojs/components": "4.2.0",
+    "@tarojs/components": "4.3.3",
     "prop-types": "15.8.1",
     "react-native-maps": "1.29.11"
   },

@@ -61,7 +61,7 @@ export default async function taroWebpackLoader (
         appName: rnConfig.appName,
         designWidth: rnConfig.designWidth || config.designWidth,
         deviceRatio: rnConfig.deviceRatio || config.deviceRatio,
-        isEntryFile: (filename: string) => filename.includes(entryFilePath),
+        isEntryFile: (filename: string) => filename.replace(/\\/g, '/').endsWith(entryFilePath),
         nextTransformer: ({ src }: { src: string }) => ({ code: src }),
         htyf: rnConfig
       }
