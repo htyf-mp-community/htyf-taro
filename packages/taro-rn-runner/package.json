@@ -64,7 +64,7 @@
     "expo-file-system": "58.0.17",
     "query-string": "^9.0.0",
     "react-is": "^18.3.1",
-    "react-native": "0.88.1",
+    "react-native": "0.88.2",
     "react-native-root-siblings": "5.0.1",
     "rollup": "^4.16.4"
   },
@@ -72,7 +72,7 @@
     "babel-preset-taro": "4.2.0",
     "expo": "58.1.2",
     "react": "19.3.1",
-    "react-native": "0.88.1"
+    "react-native": "0.88.2"
   },
   "publishConfig": {
     "access": "public"

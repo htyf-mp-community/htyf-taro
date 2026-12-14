@@ -55,12 +55,12 @@
     "@babel/preset-env": "^7.24.4",
     "@types/lodash": "4.17.27",
     "@types/react": "19.3.0",
-    "react-native": "0.88.1",
+    "react-native": "0.88.2",
     "react-native-svg": "15.16.2"
   },
   "peerDependencies": {
     "react": "19.3.1",
-    "react-native": "0.88.1"
+    "react-native": "0.88.2"
   },
   "publishConfig": {
     "access": "public"
