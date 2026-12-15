@@ -28,6 +28,24 @@ test('all Taro compiler, component, runtime and peer dependencies match the exam
     fs.readFileSync(new URL('taro-plugin-platform/webpack.config.mjs', packages), 'utf8'))
 })
 
+test('supporter uses its own Taro config types even if service can see a different hoisted Taro', t => {
+  const local = createRequire(new URL('taro-rn-supporter/package.json', packages))
+  const ts = local('typescript')
+  const config = local.resolve('./tsconfig.json')
+  const raw = ts.readConfigFile(config, ts.sys.readFile)
+  const { options } = ts.parseJsonConfigFileContent(raw.config, ts.sys, path.dirname(config))
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'taro-types-'))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  const types = '@tarojs/taro/types/compile'
+  const shadow = path.join(root, 'node_modules', types + '.d.ts')
+  fs.mkdirSync(path.dirname(shadow), { recursive: true })
+  fs.writeFileSync(shadow, "export interface IProjectConfig { cssMinimizer?: 'parcelCss' }")
+  const importer = path.join(root, 'node_modules/@tarojs/service/dist/Config.d.ts')
+  const resolve = opts => ts.resolveModuleName(types, importer, opts, ts.sys).resolvedModule.resolvedFileName
+  assert.equal(fs.realpathSync(resolve({ ...options, paths: undefined })), fs.realpathSync(shadow))
+  assert.equal(fs.realpathSync(resolve(options)), fs.realpathSync(local.resolve(types + '/index.d.ts')))
+})
+
 test('Babel identifies HTYF business code and preserves the native renderer and production mode', () => {
   const { getBabelConfig } = require('../packages/taro-rn-supporter/dist/babel')
   const { plugins } = getBabelConfig({

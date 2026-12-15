@@ -17,7 +17,9 @@ pnpm build:htyf:mp --platform ios
 pnpm verify:htyf
 ```
 
-将 `ios` 换成 `android` 可打 Android 包。每次成功后会替换 `dist_htyf/`。从宿主仓库开发时，可直接在 `apps` 根目录运行 `pnpm build:taro:mp all`，分平台保留产物。详见[构建流程与排查记录](../../docs/htyf-miniapp-build.md)。
+将 `ios` 换成 `android` 可打 Android 包。示例目录直接打包会替换 `dist_htyf/`，`pnpm verify:htyf` 检查此目录。检查压缩包内容可使用 `unzip -l dist_htyf/dist.dgz`，请保留 `dist.dgz` 文件名，以便宿主按 `app.json` 的下载地址加载。
+
+从宿主仓库开发时，在 `apps` 根目录运行 `pnpm build:taro:mp all`。此命令分别校验和保存两端产物到 `build/htyf/ios/` 和 `build/htyf/android/`，保留原有的 `dist_htyf/`。示例已安装依赖时，可在示例目录再次运行 `pnpm verify:htyf ios` 或 `pnpm verify:htyf android`，核对包内应用版本、Taro 版本及红糖工具链版本。详见[构建流程与排查记录](../../docs/htyf-miniapp-build.md)。
 
 `pnpm dev:htyf` 会显示 HTYF 菜单，可选择本地开发或真机调试。仅需编译独立 RN 入口时运行以下命令。
 

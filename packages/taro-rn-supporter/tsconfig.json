@@ -8,6 +8,11 @@
     "checkJs": false,
     "target": "ES2017",
     "esModuleInterop": true,
+    // service 和 helper 的声明引用 Taro 类型，但只在开发依赖中声明它。
+    // 优先使用本包的 Taro，再兼容独立仓库的 hoisted 安装，隔离 UI 测试的 3.x 类型。
+    "paths": {
+      "@tarojs/taro/*": ["./node_modules/@tarojs/taro/*", "../../node_modules/@tarojs/taro/*"]
+    },
 
     "rootDir": "./src",
     "outDir": "dist",

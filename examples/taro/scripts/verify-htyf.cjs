@@ -9,20 +9,32 @@ const AdmZip = plugin('adm-zip')
 const QRCode = plugin('qrcode')
 const shared = plugin('./shared-output.json')
 const root = path.resolve(__dirname, '..')
-const output = path.join(root, 'dist_htyf')
+const platform = process.argv[2]
+assert(!platform || ['ios', 'android'].includes(platform), '用法: pnpm verify:htyf [ios|android]')
+const output = platform ? path.join(root, 'build/htyf', platform) : path.join(root, 'dist_htyf')
+const readJson = name => JSON.parse(fs.readFileSync(path.join(output, name), 'utf8'))
 
 async function verify() {
-  const app = require('../dist_htyf/app.json')
+  const archivePath = path.join(output, 'dist.dgz')
+  assert(fs.existsSync(archivePath), fs.existsSync(path.join(output, 'dist.zip'))
+    ? `${output} 中只有 dist.zip，请恢复文件名 dist.dgz，否则 app.json 的下载地址会失效`
+    : `缺少 ${archivePath}，请执行 ${platform ? 'pnpm build:taro:mp ' + platform : 'pnpm build:htyf:mp --platform ios'}`)
+  const app = readJson('app.json')
   const config = require('../htyf.config.json')
+  const pkg = require('../package.json')
   assert.equal(app.appid, config.appid)
-  assert.equal(app.version, require('../package.json').version)
+  assert.equal(app.version, pkg.version, '小程序版本与 package.json 不一致，请重新打包')
   const id = app.appid + '_v' + app.version.replaceAll('.', '_')
-  const archive = new AdmZip(path.join(output, 'dist.dgz'))
+  const archive = new AdmZip(archivePath)
   assert.deepEqual(JSON.parse(archive.readAsText('app.json')), app)
   assert.equal(archive.getEntry('index.bundle'), null, '打入了独立 RN 入口')
   assert(!archive.getEntries().some(entry => entry.entryName.endsWith('.map')))
   const manifest = JSON.parse(archive.readAsText('manifest.json'))
-  assert.deepEqual(manifest, require('../dist_htyf/manifest.json'))
+  assert.deepEqual(manifest, readJson('manifest.json'))
+  const taro = manifest.packages['@tarojs/shared']?.version
+  const supporter = manifest.packages['@htyf-mp/taro-rn-supporter']?.version
+  assert.equal(taro, pkg.devDependencies['@tarojs/cli'], '包内 Taro 版本与示例 CLI 不一致')
+  assert.equal(supporter, require('@htyf-mp/taro-rn-supporter/package.json').version, '包内红糖工具链与当前安装版本不一致')
   const native = Object.values(manifest.packages).filter(dep => dep.nativeModule)
   assert(native.some(dep => dep.name === 'react-native'))
   for (const dep of native) assert.equal(dep.version, shared[dep.name], dep.name)
@@ -40,7 +52,7 @@ async function verify() {
   vm.runInNewContext(code, context, { filename: id + '.bundle', timeout: 5000 })
   assert.equal(typeof context[id].init, 'function')
   assert.equal(typeof (await context[id].get('./App')), 'function')
-  console.log(`${id} 通过校验，${pages.length} 个页面，${native.length} 个原生依赖`)
+  console.log(`${id} 通过校验，Taro ${taro}，红糖工具链 ${supporter}，${pages.length} 个页面，${native.length} 个原生依赖`)
 }
 
 verify().catch(error => {

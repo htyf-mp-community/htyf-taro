@@ -2,6 +2,15 @@
 
 2026-12-14 在 macOS、Node 24.22.2、pnpm 10.29.3 上验证。示例为 `examples/taro` 的 Playground，应用 ID 为 `plugin_taro`，版本为 `1.0.18`。工具链采用 Taro 4.3.3、Re.Pack 5.5.0、React 19.3.1 和 React Native 0.88.2。
 
+## 2026-12-15 示例复查
+
+Playground 本地应用版本为 `1.0.19`。此前的分平台输出仍为 `1.0.18`，且 Playground 和 Taro UI 两套旧包的 `manifest.json` 都记录了 `@htyf-mp/taro-rn-supporter@0.7.11`。现在会核对包内 `@tarojs/shared` 和 `@htyf-mp/taro-rn-supporter` 的实际版本，对应本次使用的 Taro `4.3.3` 和红糖工具链 `0.7.12`。
+
+- 在宿主工作区中，Taro 4 的 service、helper 声明可能解析到 UI 测试依赖的 Taro 3 配置类型，触发 `cssMinimizer` 的 `TS2322`。supporter 的 TypeScript 配置现在优先使用自身声明的 Taro 类型。
+- 直接在示例目录打包的结果位于 `dist_htyf/`。执行 `pnpm verify:htyf` 检查当前包，执行 `pnpm verify:htyf ios` 或 `pnpm verify:htyf android` 复查宿主命令生成的分平台包。请勿把 `dist.dgz` 改为 `dist.zip`，可直接执行 `unzip -l dist_htyf/dist.dgz` 检查内容。
+- Taro UI 示例在宿主根目录使用 `pnpm build:taro-ui:mp all`。单独运行示例内的 Taro 命令还需要安装该示例的 CLI，详见 `htyf-taro-ui/examples/demo-htyf/README.md`。
+- 下面记录的大小与本地模板 ZIP 来自 12 月 14 日的验证。旧 ZIP 内置本地预览包，当前示例使用各自的锁文件和配套工具链。
+
 ## 如何复现
 
 在红糖宿主仓库 `apps` 根目录执行以下命令。第一条检查宿主共享依赖，第二条构建并校验两个平台。
