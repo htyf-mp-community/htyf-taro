@@ -2,6 +2,10 @@
 
 2026-12-14 在 macOS、Node 24.22.2、pnpm 10.29.3 上验证。示例为 `examples/taro` 的 Playground，应用 ID 为 `plugin_taro`，版本为 `1.0.18`。工具链采用 Taro 4.3.3、Re.Pack 5.5.0、React 19.3.1 和 React Native 0.88.2。
 
+## 2026-12-15 工具链 0.7.13
+
+本版修复了工作区混用 Taro 3 和 4 时的类型解析问题。CLI 的 Taro 模板和 Taro UI 红糖示例同步使用工具链 `0.7.13`。Playground 通过 `workspace:*` 引用本地包，请在独立仓库使用 pnpm，或在宿主仓库使用下方的构建命令。Yarn 1 无法解析这些工作区引用，会要求逐个选择版本。
+
 ## 2026-12-15 示例复查
 
 Playground 本地应用版本为 `1.0.19`。此前的分平台输出仍为 `1.0.18`，且 Playground 和 Taro UI 两套旧包的 `manifest.json` 都记录了 `@htyf-mp/taro-rn-supporter@0.7.11`。现在会核对包内 `@tarojs/shared` 和 `@htyf-mp/taro-rn-supporter` 的实际版本，对应本次使用的 Taro `4.3.3` 和红糖工具链 `0.7.12`。
@@ -65,7 +69,7 @@ pnpm --dir examples/taro verify:htyf
 - 两端均校验了 296 条路由、36 项原生依赖版本、内外配置和二维码内容。iOS 包为 5,278,346 字节，Android 包为 5,277,922 字节。构建包含时间戳，大小可能略有差异。
 - `verify:htyf` 仅适用于本地可信示例。脚本执行联邦入口，检查 `init` 并调用 `get('./App')` 取得模块工厂。该检查不执行原生桥接和页面渲染。
 - 本次回归通过 92 项测试，包括平台与 runner 8 项、归档检查 3 项、源码转换 8 项、样式转换 28 项、CLI 21 项、宿主加载与缓存 24 项。另有原仓库标记为 `describe.skip` 的 8 项独立原生组件用例未执行。实际调用无效平台参数时退出码为 1。
-- 新项目模板在 `htyf-cli/packages/cli/_taro_temp_`。使用 `@htyf-mp/cli@0.7.19`、红糖 Taro 工具链 `0.7.12` 和 Taro `4.3.3`。旧插件 `0.7.11` 仍依赖 `@tarojs/service@4.2.0`，升级时请同时更新平台插件和 runner。
+- 新项目模板在 `htyf-cli/packages/cli/_taro_temp_`。使用 `@htyf-mp/cli@0.7.19`、红糖 Taro 工具链 `0.7.13` 和 Taro `4.3.3`。旧插件 `0.7.11` 仍依赖 `@tarojs/service@4.2.0`，升级时请同时更新平台插件和 runner。
 - 本地交付的 `taro-4.3.3-htyf-local.zip` 包含锁文件和 12 个通过归档检查的工具包。解压到其他 workspace 之外，执行 `pnpm install --frozen-lockfile --ignore-scripts` 和 `pnpm build:htyf:mp --platform ios`。独立模板的 iOS、Android 均成功打包并校验了 33 项原生依赖及联邦入口，另验证了独立 RN 的 iOS bundle。初次安装第三方依赖需要联网，安装时存在 ESLint、React 类型等 peer 版本提示。
 - 真机验收可通过 `pnpm dev:htyf` 选择“真机调试”，同一局域网内分别检查 iOS、Android 的首次加载、缓存更新、Tab 切换、页面返回和原生能力。发布验证需先将配置和资源放到实际可访问的地址。
 - 构建仍有 Reanimated 的动态依赖警告、Sass 旧 API 和 `@import` 弃用提示。部分 Web 伪类、规则及边框写法被 RN 样式转换忽略，需结合真机页面逐项确认。
