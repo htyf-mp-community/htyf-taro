@@ -9,14 +9,14 @@ import si from 'systeminformation'
 
 function readAppInfo(workspaceRoot: string) {
   const { version } = fse.readJsonSync(path.join(workspaceRoot, 'package.json'))
-  const { appid, name, assetsHost } = fse.readJsonSync(path.join(workspaceRoot, 'htyf.config.json'))
+  const { appid, name, assetsHost, platformZip } = fse.readJsonSync(path.join(workspaceRoot, 'htyf.config.json'))
   if (typeof name !== 'string' || !name.trim() || typeof appid !== 'string' || !/^[\w-]+$/.test(appid)) {
     throw new Error('请检查 htyf.config.json 的 name 和 appid（仅字母、数字、下划线、短横线）')
   }
   if (typeof version !== 'string' || !/^\d+(\.\d+)*$/.test(version)) {
     throw new Error('请检查 package.json 的 version，例如 1.0.1')
   }
-  return { name, appid, version, assetsHost }
+  return { name, appid, version, assetsHost, platformZip: platformZip === true }
 }
 
 function getAssetsHost(value: string): string {
@@ -53,12 +53,13 @@ function validateRemote(directory: string, scriptId: string) {
 }
 
 export async function mpBuildShell(workspaceRoot: string, mode: 'debug' | 'build', inputPath = path.join(workspaceRoot, 'dist')) {
-  const { name, appid, version, assetsHost } = readAppInfo(workspaceRoot)
+  const { name, appid, version, assetsHost, platformZip } = readAppInfo(workspaceRoot)
   const scriptId = getMiniAppScriptId(appid, version)
   validateRemote(inputPath, scriptId)
 
   const debug = mode === 'debug'
-  const host = debug ? (await validateNetworkConfig())?.host : undefined
+  const loopback = debug && process.env.HTYF_DEBUG_LOOPBACK === '1'
+  const host = loopback ? '127.0.0.1' : debug ? (await validateNetworkConfig())?.host : undefined
   if (debug && !host) throw new Error('真机调试无法获取本机 IPv4 地址')
   const port = debug ? await portfinder.getPortPromise() : undefined
   const baseUrl = debug ? `http://${host}:${port}` : getAssetsHost(assetsHost)
@@ -70,7 +71,8 @@ export async function mpBuildShell(workspaceRoot: string, mode: 'debug' | 'build
     appid,
     version,
     appUrlConfig: `${baseUrl}/app.json`,
-    zipUrl: `${baseUrl}/dist.dgz`
+    // 发布目录可放置双端包，由宿主替换平台名。调试服务只托管本次构建的文件。
+    zipUrl: `${baseUrl}/${platformZip && !debug ? 'dist.[PLATFORM].dgz' : 'dist.dgz'}`
   }
 
   // 先完成压缩和二维码生成，再替换上次成功的输出。
@@ -95,6 +97,7 @@ export async function mpBuildShell(workspaceRoot: string, mode: 'debug' | 'build
     const server = createServer({ port, hostname: host, cwd: outputPath })
     await new Promise<void>((resolve, reject) => {
       server.listen(() => {
+        if (loopback) console.log(`Android 设备端口转发命令  adb reverse tcp:${port} tcp:${port}`)
         console.log(`调试服务器已启动: ${baseUrl}，按 Ctrl+C 停止`)
         resolve()
       }).once('error', reject)

@@ -1,6 +1,7 @@
 export {
   createReactNativeApp,
-  getApp
+  getApp,
+  getLaunchOptionsSync
 } from './app'
 export {
   pxTransform

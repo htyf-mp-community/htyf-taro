@@ -6,7 +6,7 @@ import { RootSiblingParent } from 'react-native-root-siblings'
 
 import { Current } from './current'
 import { AppInstance, PageLifeCycle } from './instance'
-import { getPageInstance } from './page'
+import { getPageInstance, subscribePageEvents } from './page'
 import { createRouter, getInitOptions, getRouteEventChannel } from './router'
 import { RNAppConfig } from './types/index'
 import { HOOKS_APP_ID, isFunction } from './utils'
@@ -15,6 +15,24 @@ export function isClassComponent (component): boolean {
   return (
     isFunction(component?.render) || !!component?.prototype?.isReactComponent || component?.prototype instanceof Component
   )
+}
+
+let launchOptions = { path: '', query: {} }
+
+export function getLaunchOptionsSync () {
+  return { ...launchOptions, query: { ...launchOptions.query } }
+}
+
+function getInitialProps (props) {
+  // MPCore mounts <App /> without props, while standalone RN passes initPath/initParams.
+  const client = globalThis.__DGZ_GLOBAL_CURRENT_MP_CLIENT__
+  const host = client?.getLaunchOptionsSync?.() ?? client?.launchOptions
+  const path = props.initPath ?? host?.path
+  const query = props.initParams ?? host?.query
+  return {
+    initPath: typeof path === 'string' ? path : '',
+    initParams: query && typeof query === 'object' && !Array.isArray(query) ? query : {}
+  }
 }
 
 export function createReactNativeApp (AppEntry: any, config: RNAppConfig, FirstPage: any) {
@@ -46,18 +64,21 @@ export function createReactNativeApp (AppEntry: any, config: RNAppConfig, FirstP
       // @ts-ignore
       constructor (props) {
         super(props)
-        const { initPath = '', initParams = {} } = this.props
-        routerConfig.initPath = initPath
-        routerConfig.initParams = initParams
+        this.routerConfig = { ...routerConfig, ...getInitialProps(props) }
+        launchOptions = needNavigate
+          ? getInitOptions(this.routerConfig)
+          : { path: config.pageList[0].pagePath, query: this.routerConfig.initParams }
       }
 
       componentDidMount () {
-        let options: any = {}
-        if (needNavigate) {
-          options = getInitOptions(routerConfig)
-        }
+        this.unsubscribe = subscribePageEvents()
+        const options = getLaunchOptionsSync()
         triggerAppLifecycle('onLaunch', options)
         triggerAppLifecycle('componentDidShow', options)
+      }
+
+      componentWillUnmount () {
+        this.unsubscribe?.()
       }
 
       // 导航onUnhandledAction
@@ -82,8 +103,8 @@ export function createReactNativeApp (AppEntry: any, config: RNAppConfig, FirstP
         }
 
         const child = needNavigate
-          ? createRouter(routerConfig, routerOptions)
-          : createElement(FirstPage, { ...this.props }, [])
+          ? createRouter(this.routerConfig, routerOptions)
+          : createElement(FirstPage, { ...this.props, route: { key: 'single', params: this.routerConfig.initParams } })
 
         return createElement(
           RootSiblingParent,

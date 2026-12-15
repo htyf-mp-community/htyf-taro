@@ -19,7 +19,7 @@
     "publish:changed": "node scripts/lerna.mjs changed",
     "verify:packages": "node scripts/audit-packages.mjs",
     "pack:packages": "pnpm build && pnpm verify:packages",
-    "test:htyf": "node --test scripts/taro-build.test.mjs packages/taro-plugin-platform/tests/*.test.cjs",
+    "test:htyf": "node --test scripts/taro-build.test.mjs packages/taro-plugin-platform/tests/*.test.cjs && vitest run packages/taro-rn/tests/htyf packages/taro-router-rn/tests/htyf packages/taro-runtime-rn/tests/htyf",
     "test:packages": "node --test scripts/package-files.test.mjs"
   },
   "devDependencies": {

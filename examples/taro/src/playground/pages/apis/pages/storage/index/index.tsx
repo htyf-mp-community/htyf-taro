@@ -29,10 +29,11 @@ const Index = () => {
       success: (res: any) => {
         setAllKey(res.keys);
       },
-      fail: err => {
-        console.log(err);
-      }
-    })
+    }).catch(showFailure)
+  }
+
+  const showFailure = (error: unknown) => {
+    Taro.showToast({ title: (error as {errMsg?: string})?.errMsg || String(error), icon: 'none' })
   }
 
   return (
@@ -70,7 +71,7 @@ const Index = () => {
             }).then(() => {
               Taro.showToast({ title: '设置成功：' + key, icon: 'none' })
               _getStorageInfo();
-            });
+            }).catch(showFailure);
           }}
         >Taro.setStorage</Button>
         <Button
@@ -81,11 +82,8 @@ const Index = () => {
               key: key,
               success: res => {
                 Taro.showToast({ title: String(res.data), icon: 'none' })
-              },
-              fail: err => {
-                console.log(err);
               }
-            })
+            }).catch(showFailure)
           }}
         >Taro.getStorage</Button>
         <Button
@@ -100,9 +98,21 @@ const Index = () => {
             Taro.clearStorage().then(() => {
               Taro.showToast({ title: '清除成功', icon: 'none' });
               _getStorageInfo();
-            });
+            }).catch(showFailure);
           }}
         >Taro.clearStorage</Button>
+        <Button onClick={() => {
+          Taro.setStorageSync(key, data)
+          _getStorageInfo()
+        }}>Taro.setStorageSync</Button>
+        <Button onClick={() => {
+          const value = Taro.getStorageSync(key)
+          Taro.showToast({ title: value === '' ? '空值或键不存在' : String(value), icon: 'none' })
+        }}>Taro.getStorageSync</Button>
+        <Button onClick={() => {
+          Taro.removeStorageSync(key)
+          _getStorageInfo()
+        }}>Taro.removeStorageSync</Button>
       </View>
       <View className='api-page-content common-border'>
         <Text>Storage keys: {allKey.join('、')}</Text>

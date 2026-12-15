@@ -33,3 +33,17 @@ describe('component detection and global styles', () => {
     }
   })
 })
+
+it('avoids reimporting app styles or copying their local variable into another file', () => {
+  const previous = (global as any).__taroCommonStyle
+  try {
+    (global as any).__taroCommonStyle = [{ path: '/app/src/theme.scss', name: 'styles' }]
+    const options = { projectRoot: '/app', sourceDir: 'src', sourceCode: "import styles from './app.scss'" }
+    expect(componentLoader({ ...options, filename: '/app/src/app.htyf.tsx' })).toBe(options.sourceCode)
+    const code = componentLoader({ ...options, filename: '/app/src/page.tsx' })
+    expect(code).toContain("import './theme.scss'")
+    expect(code.match(/import styles/g)).toHaveLength(1)
+  } finally {
+    (global as any).__taroCommonStyle = previous
+  }
+})

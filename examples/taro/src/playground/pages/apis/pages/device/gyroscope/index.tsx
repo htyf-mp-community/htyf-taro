@@ -85,11 +85,9 @@ const Index = () => {
           type="primary"
           className="api-page-btn-error"
           onClick={() => {
-            Taro.startGyroscope({
-              success: res => {
-                console.log('成功', res)
-              }
-            });
+            Taro.startGyroscope({}).catch(error => {
+              Taro.showToast({ title: error.errMsg, icon: 'none' })
+            })
           }}
         >
           Taro.startGyroscope()

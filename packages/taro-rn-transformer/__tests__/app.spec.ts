@@ -39,3 +39,21 @@ it('exports a component for the HTYF host and registers only standalone RN apps'
     else process.env.APP_EXPOSES_OPTIONS = previous
   }
 })
+
+it('keeps cached app config immutable and reports ambiguous router names before bundling', () => {
+  const utils = require('../src/utils')
+  const { getAppPages } = require('../src/app')
+  const config = { pages: ['pages/home'], subPackages: [{ root: 'more', pages: ['/index'] }] }
+  const read = jest.spyOn(utils, 'getConfigContent').mockReturnValue(config)
+  try {
+    expect(getAppPages('app')).toEqual(['/pages/home', '/more/index'])
+    expect(getAppPages('app')).toEqual(['/pages/home', '/more/index'])
+    expect(config.pages).toEqual(['pages/home'])
+    read.mockReturnValue({ pages: ['pages/foo-bar', 'pages/foo/bar'] })
+    expect(() => getAppPages('app')).toThrow(/foo-bar.*foo\/bar|foo\/bar.*foo-bar/)
+    read.mockReturnValue({ pages: ['pages/home'], tabBar: { list: [{ pagePath: 'pages/missing' }] } })
+    expect(() => getAppPages('app')).toThrow(/tabBar.*missing/)
+  } finally {
+    read.mockRestore()
+  }
+})

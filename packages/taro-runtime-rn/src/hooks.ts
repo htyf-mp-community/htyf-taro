@@ -41,14 +41,15 @@ const taroHooks = (lifecycle: keyof PageLifeCycle | keyof AppInstance) => {
       }
       return () => {
         const inst = getPageInstance(id)
+        if (!inst) return
         // @ts-ignore
-        const list = inst![lifecycle]
+        const list = inst[lifecycle]
         if (list === callback) {
         // @ts-ignore
-          (inst![lifecycle] as any) = undefined
+          (inst[lifecycle] as any) = undefined
         } else if (isArray(list)) {
         // @ts-ignore
-          (inst![lifecycle] as any) = list.filter(item => item !== callback)
+          (inst[lifecycle] as any) = list.filter(item => item !== callback)
         }
       }
     }, [id])

@@ -3,7 +3,7 @@ import { CommonActions, NavigationContainerRef, StackActions } from '@react-navi
 import { camelCase } from 'lodash'
 import * as React from 'react'
 
-import { getTabBarPages, handleUrl, updateCurrentJumpUrl } from './utils/index'
+import { getTabBarPages, handleUrl, resolvePageUrl, updateCurrentJumpUrl } from './utils/index'
 import { BaseOption, CallbackResult } from './utils/types'
 
 type NavigateMethod = 'navigateTo' | 'redirectTo' | 'navigateBack' | 'switchTab' | 'reLaunch'
@@ -47,75 +47,69 @@ export function reLaunch (option: NavigateOption): Promise<CallbackResult> {
   return navigate(option, 'reLaunch')
 }
 
+let onPageNotFound: ((options: { path: string, query: object }) => void) | undefined
+
+export function setPageNotFoundHandler (handler: typeof onPageNotFound) {
+  onPageNotFound = handler
+}
+
 export function navigate (option: NavigateOption | NavigateBackOption, method: NavigateMethod): Promise<CallbackResult> {
-  const { success, complete, fail } = option
-  let errMsg
-  let routeParam
-  const path = (option as NavigateOption).url
-  if (path) {
-    routeParam = handleUrl(path)
-    updateCurrentJumpUrl(path)
-  }
+  const { success, complete, fail } = option || {}
+  let errMsg = ''
   try {
-    if (method === 'navigateTo') {
-      navigationRef.current?.dispatch(StackActions.push(routeParam.pageName, routeParam.params))
-    } else if (method === 'redirectTo') {
-      navigationRef.current?.dispatch(StackActions.replace(routeParam.pageName, routeParam.params))
-    } else if (method === 'switchTab' || (method === 'reLaunch' && isTabPage(path))) {
-      const states = navigationRef.current?.getRootState()
-      const params = { screen: routeParam.pageName, params: routeParam.params }
-      if (method === 'reLaunch' || states?.routes[0]?.name !== 'tabNav') {
-        navigationRef.current?.dispatch(CommonActions.reset({
-          index: 0,
-          routes: [{ name: 'tabNav', params }]
-        }))
-      } else {
-        if (states.index > 0) {
-          navigationRef.current?.dispatch(StackActions.popToTop())
-        }
-        navigationRef.current?.dispatch(CommonActions.navigate('tabNav', params))
+    const nav = navigationRef.current
+    if (!nav || !nav.isReady()) throw new Error('navigation is not ready')
+    const state = nav.getRootState()
+    if (method === 'navigateBack') {
+      const delta = (option as NavigateBackOption).delta ?? 1
+      if (!Number.isInteger(delta) || delta < 1) throw new Error('delta must be a positive integer')
+      if (state.index === 0) throw new Error('cannot navigate back at first page.')
+      nav.dispatch(StackActions.pop(Math.min(delta, state.index)))
+    } else {
+      const path = (option as NavigateOption)?.url
+      if (!path || typeof path !== 'string') throw new Error('url is required')
+      const current: { name: string } | undefined = nav.getCurrentRoute()
+      const target = resolvePageUrl(path, current?.name)
+      if (!target) {
+        onPageNotFound?.({ path, query: handleUrl(path).params })
+        throw new Error('page not found: ' + path)
       }
-    } else if (method === 'navigateBack') {
-      const number = (option as NavigateBackOption).delta ? (option as NavigateBackOption).delta : 1
-      const states = navigationRef.current?.getRootState()
-      if (states?.index === 0) {
-        errMsg = 'navigateBack:fail cannot navigate back at first page.'
-      } else {
-        const index = number && ((states && states.index < number) ? states?.index : number)
-        navigationRef.current?.dispatch(StackActions.pop(index))
+      const { pageName, params } = target
+      const tab = getTabBarPages().includes(pageName)
+      if (method === 'switchTab' && !tab) throw new Error('target is not a tabBar page')
+      if (tab && (method === 'navigateTo' || method === 'redirectTo')) {
+        throw new Error('use switchTab to open a tabBar page')
       }
-    } else if (method === 'reLaunch') {
-      if (isTabPage()) {
-        // tabbar to stack page
-        navigationRef.current?.dispatch(StackActions.replace(routeParam.pageName, routeParam.params))
+      updateCurrentJumpUrl(path)
+      if (method === 'navigateTo') {
+        nav.dispatch(StackActions.push(pageName, params))
+      } else if (method === 'redirectTo') {
+        nav.dispatch(StackActions.replace(pageName, params))
+      } else if (method === 'switchTab' && state.routes[0]?.name === 'tabNav') {
+        if (state.index > 0) nav.dispatch(StackActions.popToTop())
+        nav.dispatch(CommonActions.navigate('tabNav', { screen: pageName, params }))
       } else {
-        // stack to stack page
-        const states = navigationRef.current?.getRootState()
-        if (states?.index !== 0) {
-          navigationRef.current?.dispatch(StackActions.popToTop())
-        }
-        navigationRef.current?.dispatch(StackActions.replace(routeParam.pageName, routeParam.params))
+        const route = tab ? { name: 'tabNav', params: { screen: pageName, params } } : { name: pageName, params }
+        nav.dispatch(CommonActions.reset({ index: 0, routes: [route] }))
       }
     }
   } catch (error) {
-    errMsg = error
+    errMsg = `${method}:fail ${error instanceof Error ? error.message : String(error)}`
   }
 
   return new Promise((resolve, reject) => {
     if (errMsg) {
-      fail && fail({ errMsg })
-      complete && complete({ errMsg })
-      reject(new Error(errMsg))
+      fail?.({ errMsg })
+      complete?.({ errMsg })
+      reject(Object.assign(new Error(errMsg), { errMsg }))
     } else {
-      const msg: any = {
-        errMsg: `${method}:ok`
-      }
-      if (method === 'navigateTo') {
+      const msg: CallbackResult = { errMsg: `${method}:ok` }
+      if (method === 'navigateTo' && routeEvtChannel) {
         routeEvtChannel.addEvents((option as NavigateOption).events)
         msg.eventChannel = routeEvtChannel
       }
-      success && success(msg)
-      complete && complete(msg)
+      success?.(msg)
+      complete?.(msg)
       resolve(msg)
     }
   })

@@ -1,12 +1,12 @@
 import { errorHandler, successHandler } from '../../utils'
-import { getMMKVStorage } from '../../utils/mmkvStorage'
+import { clearStorageSync } from '../clearStorageSync'
 
 export async function clearStorage (option: Taro.clearStorage.Option = {}): Promise<TaroGeneral.CallbackResult> {
   const { success, fail, complete } = option
   const res = { errMsg: 'clearStorage:ok' }
 
   try {
-    getMMKVStorage().clearAll()
+    clearStorageSync()
     return successHandler(success, complete)(res)
   } catch (err) {
     res.errMsg = err.message

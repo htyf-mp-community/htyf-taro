@@ -85,11 +85,9 @@ const Index = () => {
           type="primary"
           className="api-page-btn-error"
           onClick={() => {
-            Taro.startAccelerometer({
-              success: res => {
-                console.log('成功', res)
-              }
-            });
+            Taro.startAccelerometer().catch(error => {
+              Taro.showToast({ title: error.errMsg, icon: 'none' })
+            })
           }}
         >
           Taro.startAccelerometer()

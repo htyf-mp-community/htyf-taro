@@ -84,11 +84,10 @@ const Index = () => {
           type="primary"
           className="api-page-btn-error"
           onClick={() => {
-            Taro.startDeviceMotionListening({
-              success: res => {
-                console.log('成功', res)
-              }
-            });
+            // Taro 声明返回 void，红糖还会返回一个可捕获启动失败的 Promise。
+            Promise.resolve(Taro.startDeviceMotionListening({})).catch(error => {
+              Taro.showToast({ title: error.errMsg, icon: 'none' })
+            })
           }}
         >
           Taro.startDeviceMotionListening()

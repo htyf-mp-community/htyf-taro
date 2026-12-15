@@ -70,7 +70,7 @@ export let PageContext: Context<string> = EMPTY_OBJ
 // APP 前后台状态发生变化时调用对应的生命周期函数
 let appState = AppState.currentState
 
-AppState.addEventListener('change', (nextAppState) => {
+function onAppStateChange (nextAppState: typeof AppState.currentState) {
   const { page, app, router } = Current
   if (!page) return
   if (appState.match(/inactive|background/) && nextAppState === 'active') {
@@ -94,9 +94,9 @@ AppState.addEventListener('change', (nextAppState) => {
     app?.onHide && app.onHide()
   }
   appState = nextAppState
-})
+}
 // 屏幕宽高发生变化
-Dimensions.addEventListener('change', ({ window }) => {
+function onDimensionsChange ({ window }: { window: ReturnType<typeof Dimensions.get> }) {
   const { page } = Current
   if (!page) return
   if (!page.__isReactComponent && page.__safeExecute) {
@@ -106,7 +106,17 @@ Dimensions.addEventListener('change', ({ window }) => {
       page.onResize({ size: window })
     }
   }
-})
+}
+
+export function subscribePageEvents () {
+  appState = AppState.currentState
+  const state = AppState.addEventListener('change', onAppStateChange)
+  const size = Dimensions.addEventListener('change', onDimensionsChange)
+  return () => {
+    state.remove()
+    size.remove()
+  }
+}
 
 export function createPageConfig (Page: any, pageConfig: PageConfig): any {
   const h = createElement
@@ -146,11 +156,10 @@ export function createPageConfig (Page: any, pageConfig: PageConfig): any {
           textColor: refreshStyle.textColor || (backgroundTextStyle === 'dark' ? '#000000' : '#ffffff'),
           backgroundColor: refreshStyle.backgroundColor || '#ffffff'
         }
-        appState = AppState.currentState
         this.screenRef = createRef<Instance>()
         this.pageScrollView = createRef()
-        this.setPageInstance()
         this.pageId = `taro_page_${compId()}`
+        this.setPageInstance()
       }
 
       componentDidMount () {
@@ -167,6 +176,8 @@ export function createPageConfig (Page: any, pageConfig: PageConfig): any {
           if (isTabPage() && lazy) {
             this.onTabItemTap()
           }
+        } else {
+          this.onFocusChange()
         }
         eventCenter.on('__taroPullDownRefresh', this.pullDownRefresh, this)
         eventCenter.on('__taroPageScrollTo', this.pageToScroll, this)
@@ -183,11 +194,17 @@ export function createPageConfig (Page: any, pageConfig: PageConfig): any {
           this.unSubscribleBlur()
           this.unSubscribleFocus()
         }
-        if (route && route.key) {
-          pagesObj.delete(route.key)
+        const key = route?.key ?? ''
+        try {
+          this.handleHooksEvent('onUnload')
+        } finally {
+          instances.delete(this.pageId)
+          if (Current.page === pagesObj.get(key)) {
+            Current.page = null
+            Current.router = null
+          }
+          pagesObj.delete(key)
         }
-        // 实现 useUnload hook
-        this.handleHooksEvent('onUnload')
       }
 
       setPageInstance () {
@@ -410,7 +427,7 @@ export function createPageConfig (Page: any, pageConfig: PageConfig): any {
 
       getTabItem (itemPath: string) {
         const tabBar = globalAny.__taroAppConfig?.appConfig?.tabBar || {}
-        if (!tabBar) return ''
+        if (!tabBar.list) return ''
         let result: Record<string, unknown> = {}
         for (let i = 0; i < tabBar.list.length; i++) {
           const item = tabBar.list[i]
@@ -449,7 +466,7 @@ export function createPageConfig (Page: any, pageConfig: PageConfig): any {
       }
 
       createPage () {
-        if (PageProvider) {
+        if (PageProvider && this.props.navigation) {
           return h(
             PageProvider,
             { currentPath: pagePath, pageConfig, ...this.props },
@@ -584,7 +601,9 @@ export function setBackgroundTextStyle (options: TextStyleOption) {
 
 export function getCurrentPages () {
   const pages: PageInstance[] = []
-  const routes = getCurrentRoute()
+  const config = globalAny.__taroAppConfig
+  const single = config?.appConfig?.htyf?.singleMode && config.pageList?.length === 1
+  const routes = single ? [] : getCurrentRoute()
   if (routes && routes.length > 0) {
     // @ts-ignore
     routes.forEach((item) => {

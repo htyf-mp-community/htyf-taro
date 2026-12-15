@@ -13,9 +13,9 @@ function getPagesResource (appPath: string, basePath: string, pathPrefix: string
   const importConfigs: string[] = []
   const pages = getAppPages(appPath)
 
-  pages.forEach(item => {
+  pages.forEach((item, index) => {
     const pagePath = item.startsWith('/') ? item : `/${item}`
-    const screenName = camelCase(pagePath)
+    const screenName = `__taroPage${index}`
     const importScreen = `import ${screenName} from '.${pathPrefix}${pagePath}'`
     importPages.push(importScreen)
     screenPages.push(pagePath)
@@ -38,15 +38,15 @@ function getPagesResource (appPath: string, basePath: string, pathPrefix: string
   }
 }
 
-function getPageComponent (pagePath: string) {
-  const screen = camelCase(pagePath)
+function getPageComponent (pagePath: string, index: number) {
+  const screen = `__taroPage${index}`
   const screenConfigName = `${screen}Config`
   return `createPageConfig(${screen},{...${screenConfigName},pagePath:'${pagePath}'})`
 }
 
-function getPageScreen (pagePath: string) {
+function getPageScreen (pagePath: string, index: number) {
   const screen = camelCase(pagePath)
-  const screenComponent = getPageComponent(pagePath)
+  const screenComponent = getPageComponent(pagePath, index)
   return `{name:'${screen}',pagePath:'${pagePath}',component:${screenComponent}}`
 }
 
@@ -67,26 +67,43 @@ export function getAppConfig (appPath: string) {
 
 export function getAppPages (appPath: string) {
   const config = getAppConfig(appPath)
-  const pages = config?.pages || []
+  const pages = [...config.pages]
   // 分包路由，也需要处理
   const subPackages = config.subPackages || config.subpackages || []
   subPackages.forEach(item => {
     const subRoot = item.root.endsWith('/') ? item.root : `${item.root}/`
     const subPages = item.pages
     subPages.forEach(itm => {
-      pages.push(subRoot + itm)
+      pages.push(subRoot + itm.replace(/^\//, ''))
     })
   })
-  const res = pages.map(item => { return item.startsWith('/') ? item : `/${item}` })
-  return res
+  const routes = new Map<string, string>()
+  for (const item of pages) {
+    const page = item.startsWith('/') ? item : `/${item}`
+    const name = camelCase(page)
+    if (!name || name === 'tabNav' || routes.has(name)) {
+      throw new Error(`页面路由名称冲突: ${page} 与 ${routes.get(name) || name}，请检查 pages 和 subPackages`)
+    }
+    routes.set(name, page)
+  }
+  const tabs = new Set<string>()
+  for (const tab of config.tabBar?.list || []) {
+    const page = '/' + tab.pagePath.replace(/^\//, '')
+    if (routes.get(camelCase(page)) !== page || tabs.has(page)) {
+      throw new Error(`tabBar 页面未注册或重复: ${page}`)
+    }
+    tabs.add(page)
+  }
+  return [...routes.values()]
 }
 
 function getFormatTabBar (appPath: string, projectRoot: string) {
   const config = getAppConfig(appPath)
-  const tabbar = config?.tabBar || {}
+  const tabbar = { ...config.tabBar }
   const tabList :any = []
   if (tabbar && tabbar.list && Array.isArray(tabbar.list)) {
-    tabbar.list.forEach((item) => {
+    tabbar.list.forEach((source) => {
+      const item = { ...source }
       if (item.iconPath && !item.iconPath.startsWith('data:imag') && !(/^http|https/).test(item.iconPath)) {
         item.iconPath = parseBase64Image(item.iconPath, projectRoot)
       }
@@ -126,7 +143,7 @@ export default function generateEntry ({
   const appComponentPath = `./${sourceDir}/${entryName}`
 
   const appTabBar = getFormatTabBar(appPath, basePath)
-  const firstPage = getPageComponent(routeList[0])
+  const firstPage = getPageComponent(routeList[0], 0)
   let code = []
   if (!process.env.APP_EXPOSES_OPTIONS) {
     code.push(`
@@ -147,7 +164,7 @@ export default function generateEntry ({
   const buildConfig = ${JSON.stringify(appConfig)}
   const config = { appConfig: { ...buildConfig, ...AppComponentConfig } }
   global.__taroAppConfig = config
-  config['pageList'] = [${routeList.map(pageItem => getPageScreen(pageItem))}]
+  config['pageList'] = [${routeList.map(getPageScreen)}]
   const Root = () => createReactNativeApp(Component,config,${firstPage})
   
   `)

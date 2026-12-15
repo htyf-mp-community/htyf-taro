@@ -62,7 +62,7 @@ export function isPageFile (file: string, sourceDir: string) {
   const name = fileObj.name.split('.')[0]
   const filePath = `${dirname}/${name}`
   const filename = nodePath.basename(file).replace(nodePath.extname(file), '')
-  return pagesList.includes(filePath) && !(filename.endsWith('.config'))
+  return pagesList.includes(filePath) && !filename.split('.').includes('config')
 }
 
 function isJSXSource (file: string, code: string) {

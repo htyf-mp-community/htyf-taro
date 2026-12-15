@@ -12,13 +12,16 @@ export function transform ({ src, filename, options }: TransformType) {
   const appPath = path.join(options.projectRoot, sourceDir, entryName)
   const basePath = path.join(options.projectRoot, sourceDir)
   // metro 起了多个 worker，内存不共享，每个 worker 需要去解析数据存在内存里面，内存有则不解析
-  globalAny.__taroCommonStyle = globalAny.__taroCommonStyle || getCommonStyle(appPath, basePath)
-  if (!globalAny.__taroAppPages) {
+  const isEntry = options.isEntryFile(filename)
+  const relativeFile = path.relative(options.projectRoot, path.resolve(options.projectRoot, filename)).replace(/\\/g, '/')
+  if (isEntry || globalAny.__taroAppPath !== appPath || !globalAny.__taroAppPages) {
+    globalAny.__taroCommonStyle = getCommonStyle(appPath, basePath)
     const pages = getAppPages(appPath)
     globalAny.__taroAppPages = pages.map(item => sourceDir + item)
+    globalAny.__taroAppPath = appPath
   }
 
-  if (options.isEntryFile(filename)) {
+  if (isEntry) {
     code = appLoader({
       filename: filename,
       projectRoot: options.projectRoot,
@@ -32,10 +35,11 @@ export function transform ({ src, filename, options }: TransformType) {
         828: 1.81 / 2
       }
     })
-  } else if (isPageFile(filename, sourceDir) || isSourceComponent(filename, code, sourceDir) || isNPMComponent(filename, code, options?.htyf)) {
+  } else if (isPageFile(relativeFile, sourceDir) || isSourceComponent(relativeFile, code, sourceDir) || isNPMComponent(filename, code, options?.htyf)) {
     code = componentLoader({
       projectRoot: options.projectRoot,
       sourceCode: src,
+      entryName,
       sourceDir: sourceDir,
       filename
     })

@@ -5,6 +5,7 @@ export {
   getApp,
   getCurrentInstance,
   getCurrentPages,
+  getLaunchOptionsSync,
   hideNavigationBarLoading,
   hideTabBar,
   hideTabBarRedDot,

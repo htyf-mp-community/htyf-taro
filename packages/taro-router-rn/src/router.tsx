@@ -6,8 +6,8 @@ import { CardStyleInterpolators, createStackNavigator, StackNavigationOptions } 
 import { camelCase } from 'lodash'
 import { StyleProp, ViewStyle } from 'react-native'
 
-import { navigationRef } from './rootNavigation'
-import { getCurrentJumpUrl, getTabInitRoute, getTabItemConfig, getTabVisible, handleUrl, setTabConfig } from './utils/index'
+import { navigationRef, setPageNotFoundHandler } from './rootNavigation'
+import { getCurrentJumpUrl, getTabItemConfig, getTabVisible, handleUrl, setTabConfig } from './utils/index'
 import BackButton from './view/BackButton'
 import HeadTitle from './view/HeadTitle'
 import CustomTabBar from './view/TabBar'
@@ -86,6 +86,7 @@ export interface RouterOption{
 }
 
 export function createRouter (config: RouterConfig, options:RouterOption) {
+  setPageNotFoundHandler(options.onUnhandledAction)
   if (config?.tabBar?.list?.length) {
     return createTabNavigate(config, options)
   } else {
@@ -94,14 +95,22 @@ export function createRouter (config: RouterConfig, options:RouterOption) {
 }
 
 // 初始化路由相关，入口组件，onLaunch，onShow
-export function getInitOptions (config) {
-  const initRouteName = getInitRouteName(config)
-  const initParams = getInitParams(config, initRouteName)
-  const initPath = config.pages.find(p => p.name === initRouteName)?.pagePath
-  return {
-    path: initPath,
-    query: initParams,
-  }
+function initialRoute (config: RouterConfig) {
+  const { pages, initPath, initParams, entryPagePath, htyfConfig } = config
+  const path = initPath?.split('?')[0].replace(/^\//, '')
+  const requested = path && pages.find(page => page.pagePath.replace(/^\//, '') === path)
+  const preferred = htyfConfig?.initialRouteName
+  const page = requested ||
+    (preferred && pages.find(item => item.name === preferred || item.name === camelCase(preferred))) ||
+    (entryPagePath && pages.find(item => item.pagePath.replace(/^\//, '') === entryPagePath.replace(/^\//, ''))) ||
+    pages[0]
+  const query = { ...(requested ? handleUrl(initPath).params : {}), ...initParams }
+  return { name: page.name, path: page.pagePath, query }
+}
+
+export function getInitOptions (config: RouterConfig) {
+  const { path, query } = initialRoute(config)
+  return { path, query }
 }
 
 function getTabNames (config: RouterConfig) {
@@ -145,6 +154,9 @@ function getStackOptions (config: RouterConfig) {
   const bgColor = windowOptions.navigationBarBackgroundColor || '#000000'
   const headerTitleAlign: 'left' | 'center' = 'center'
   const defaultOptions = {
+    // The host enables react-freeze globally. Suspense hides layout effects, which
+    // would call PageScreen.componentWillUnmount while the route is still stacked.
+    freezeOnBlur: false,
     title: title,
     headerShown: windowOptions.navigationStyle !== 'custom',
     headerTitle: (props) => getHeaderView(title, headColor, props),
@@ -188,64 +200,9 @@ function getTabItem (config: RouterConfig, tabName: string) {
   return tabItem
 }
 
-let initRoute
-
-function getInitRouteName (config: RouterConfig) {
-  if (initRoute) return initRoute
-  const initPath = config.initPath || ''
-  const htyf = config.htyfConfig || {}
-  if (initPath) {
-    initRoute = handleUrl(initPath).pageName
-  } else if (htyf?.initialRouteName) {
-    initRoute = camelCase(htyf.initialRouteName)
-  } else if (config.entryPagePath) {
-    const entryPagePath = config.entryPagePath.startsWith('/') ? config.entryPagePath : `/${config.entryPagePath}`
-    initRoute = config.pages.find(p => p.pagePath === entryPagePath)?.name
-  } else {
-    initRoute = config.pages[0].name
-  }
-  return initRoute
-}
-
-function getInitTabRoute (config: RouterConfig) {
-  const pageList = config.pages
-  const tabNames = getTabNames(config)
-  const initPath = config.initPath || ''
-  let initTabName = ''
-  if (initPath) { // 优先原生传入的路由
-    const route = handleUrl(initPath).pageName
-    for (let i = 0; i < tabNames.length; i++) {
-      if (route === tabNames[i]) {
-        initTabName = tabNames[i]
-        break
-      }
-    }
-  }
-  if (!initTabName) {
-    for (let i = 0; i < pageList.length; i++) {
-      const item = pageList[i]
-      if (tabNames.indexOf(item.name) !== -1) {
-        initTabName = item.name
-        break
-      }
-    }
-  }
-  return initTabName
-}
-
-function getInitParams (config, pageName) {
-  let params: any = {}
-  const initRouteName = getInitRouteName(config)
-  if (initRouteName === pageName) {
-    const initPath = config.initPath || ''
-    params = handleUrl(initPath).params
-    params = Object.assign({}, params, config.initParams)
-  }
-  return params
-}
-
 function createTabStack (config: RouterConfig, parentProps: any, screenOptions) {
   const Tab = createBottomTabNavigator()
+  const initial = initialRoute(config)
   const tabBar = config.tabBar
   const rnConfig = config.htyfConfig
   const tabList: any = []
@@ -257,7 +214,7 @@ function createTabStack (config: RouterConfig, parentProps: any, screenOptions) 
     const path = item.pagePath.startsWith('/') ? item.pagePath : `/${item.pagePath}`
     const tabName = camelCase(path)
     const tabPage: PageItem = getTabItem(config, tabName) as PageItem
-    const initParams = getInitParams(config, tabName)
+    const initParams = initial.name === tabName ? initial.query : {}
     tabList.push(<Tab.Screen
       key={`tab${tabName}`}
       name={tabPage.name}
@@ -292,7 +249,7 @@ function createTabStack (config: RouterConfig, parentProps: any, screenOptions) 
   const tabNames = getTabNames(config)
   const tabProps = config.htyfConfig?.tabProps || {}
 
-  const tabInitRouteName = getTabInitRoute() || getInitTabRoute(config) || tabNames[0]
+  const tabInitRouteName = tabNames.includes(initial.name) ? initial.name : tabNames[0]
   return <Tab.Navigator
     id="tabNavigator"
     {...tabProps}
@@ -398,6 +355,7 @@ function createTabNavigate (config: RouterConfig, options: RouterOption) {
   const linking = getLinkingConfig(config)
   const stackProps = config.htyfConfig?.stackProps
   const screenOptions = getStackOptions(config)
+  const initial = initialRoute(config)
   
   return <NavigationContainer
     // @ts-expect-error navigationRef is not parametrized correctly
@@ -410,7 +368,7 @@ function createTabNavigate (config: RouterConfig, options: RouterOption) {
       {...stackProps}
       // @ts-ignore
       screenOptions={screenOptions}
-      initialRouteName={'tabNav'}
+      initialRouteName={getTabNames(config).includes(initial.name) ? 'tabNav' : initial.name}
     >
       <Stack.Screen
         name='tabNav'
@@ -419,8 +377,9 @@ function createTabNavigate (config: RouterConfig, options: RouterOption) {
         }}
       >{(props) => createTabStack(config, props, screenOptions)}</Stack.Screen>
       {pageList.map(item => {
-        const initParams = getInitParams(config, item.name)
+        const initParams = initial.name === item.name ? initial.query : {}
         return <Stack.Screen
+          key={item.name}
           name={item.name}
           component={item.component}
           initialParams={initParams}
@@ -437,6 +396,7 @@ function createStackNavigate (config: RouterConfig, options:RouterOption) {
   const linking = getLinkingConfig(config)
   const stackProps = config.htyfConfig?.stackProps
   const screenOptions = getStackOptions(config)
+  const initial = initialRoute(config)
 
   return <NavigationContainer
     // @ts-expect-error navigationRef is not parametrized correctly
@@ -449,10 +409,10 @@ function createStackNavigate (config: RouterConfig, options:RouterOption) {
       {...stackProps}
       // @ts-ignore
       screenOptions={screenOptions}
-      initialRouteName={getInitRouteName(config)}
+      initialRouteName={initial.name}
     >{pageList.map(item => {
-        const initParams = getInitParams(config, item.name)
-        return <Stack.Screen name={item.name} component={item.component} initialParams={initParams} />
+        const initParams = initial.name === item.name ? initial.query : {}
+        return <Stack.Screen key={item.name} name={item.name} component={item.component} initialParams={initParams} />
       })}</Stack.Navigator>
   </NavigationContainer>
 }

@@ -20,6 +20,7 @@ export interface TransformPage {
   projectRoot: string
   filename: string
   sourceCode: string
+  entryName?: string
   sourceDir: string
 }
 

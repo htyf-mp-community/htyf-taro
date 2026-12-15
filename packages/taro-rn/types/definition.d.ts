@@ -17,6 +17,7 @@ declare interface MediaTrackSettings {}
 declare const global: any
 
 interface DGZGlobalCurrentMpClient {
+  appId?: string
   appid?: string
 }
 

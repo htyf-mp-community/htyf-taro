@@ -81,14 +81,6 @@ export function setTabConfig (key: string, value: unknown) {
   globalAny.__taroTabBarIconConfig = tabBarConfig
 }
 
-export function setTabInitRoute (routeName: string) {
-  globalAny.__taroTabInitRoute = routeName
-}
-
-export function getTabInitRoute (): string {
-  return globalAny.__taroTabInitRoute || ''
-}
-
 export function getTabVisible (): boolean {
   return getTabConfig('tabBarVisible')
 }
@@ -109,6 +101,31 @@ export function getTabBarPages (): string[] {
     pages.push(camelCase(path))
   })
   return pages
+}
+
+export function resolvePageUrl (url: string, currentName?: string) {
+  const pages: { pagePath: string, name: string }[] = globalAny.__taroAppConfig?.pageList || []
+  const { url: path, query: params } = queryString.parseUrl(url)
+  const exact = pages.find(page => page.pagePath === (path.startsWith('/') ? path : '/' + path))
+  if (exact) return { pageName: exact.name, params }
+  if (!path.startsWith('/')) {
+    const current = pages.find(page => page.name === currentName)
+    if (current) {
+      const parts = current.pagePath.split('/').filter(Boolean).slice(0, -1)
+      for (const part of path.split('/')) {
+        if (part === '..') {
+          if (!parts.length) return
+          parts.pop()
+        } else if (part && part !== '.') {
+          parts.push(part)
+        }
+      }
+      const relative = pages.find(page => page.pagePath === '/' + parts.join('/'))
+      if (relative) return { pageName: relative.name, params }
+    }
+  }
+  // Standalone RN can construct a navigator without a generated pageList.
+  if (!pages.length) return handleUrl(url)
 }
 
 // 处理url转换成pageName与params

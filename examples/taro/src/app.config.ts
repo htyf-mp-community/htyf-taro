@@ -1,6 +1,6 @@
 import { playgroundPages } from './playground/routes'
 
-/** 保留源 Playground RN 的六个底部菜单及图标顺序。 */
+/** 红糖 Playground 使用五个底部菜单，从全局页启动。 */
 const tabs = [
   {
     iconPath: './playground/assets/iconpark/cycle.png',
@@ -34,7 +34,7 @@ const tabs = [
   }
 ];
 
-/** 独立 HTYF 示例直接进入源项目首页，由 Taro 管理底部菜单和页面栈。 */
+/** 由 Taro 管理底部菜单和页面栈。 */
 export default {
   pages: playgroundPages,
   window: { navigationBarTitleText: 'Taro Playground', navigationBarBackgroundColor: '#ffffff', navigationBarTextStyle: 'black', backgroundTextStyle: 'light' },

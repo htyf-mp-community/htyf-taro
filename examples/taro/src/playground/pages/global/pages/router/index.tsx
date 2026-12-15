@@ -1,14 +1,16 @@
 import { View, Button } from "@tarojs/components";
 import Header from "../../../components/head/head";
 import JSONTree from '../../../components/jsontree';
-import { switchTab, navigateTo, redirectTo, navigateBack, getCurrentPages, reLaunch } from '@tarojs/taro';
+import { useState } from 'react';
+import { useDidShow, switchTab, navigateTo, redirectTo, navigateBack, getCurrentPages, reLaunch } from '@tarojs/taro';
 
 import './index.scss';
 
 let i = 0;
 
 export default function Stack() {
-  const pages = getCurrentPages()
+  const [pages, setPages] = useState(() => getCurrentPages())
+  useDidShow(() => setPages(getCurrentPages()))
   return <View className="global-page">
     <View className="global-page__header">
       <Header title={`getCurrentPages(${pages.length})`}></Header>

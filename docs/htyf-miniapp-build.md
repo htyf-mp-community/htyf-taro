@@ -1,6 +1,6 @@
 # Taro 构建红糖小程序
 
-2026-12-14 在 macOS、Node 24.22.2、pnpm 10.29.3 上验证。示例为 `examples/taro` 的 Playground，应用 ID 为 `plugin_taro`，版本为 `1.0.18`。工具链采用 Taro 4.3.3、Re.Pack 5.5.0、React 19.3.1 和 React Native 0.88.2。
+2026-12-15 验证了 Playground 1.0.20、Taro UI 1.0.6 的双端构建和 Android 宿主升级。当前使用 Taro 4.3.3、红糖工具链 0.7.13、Re.Pack 5.5.0、React 19.3.1 和 React Native 0.88.2。详见[运行时排查与验收](./htyf-runtime-audit.md)。
 
 ## 2026-12-15 工具链 0.7.13
 
@@ -8,7 +8,7 @@
 
 ## 2026-12-15 示例复查
 
-Playground 本地应用版本为 `1.0.19`。此前的分平台输出仍为 `1.0.18`，且 Playground 和 Taro UI 两套旧包的 `manifest.json` 都记录了 `@htyf-mp/taro-rn-supporter@0.7.11`。现在会核对包内 `@tarojs/shared` 和 `@htyf-mp/taro-rn-supporter` 的实际版本，对应本次使用的 Taro `4.3.3` 和红糖工具链 `0.7.12`。
+曾发现分平台输出与示例目录分别残留 0.7.11 和 0.7.12 的工具链产物。现在会核对包内 `@tarojs/shared` 和 `@htyf-mp/taro-rn-supporter` 的版本。分享二维码使用远程资源地址，本地重新构建后，扫码仍可能打开线上旧包。
 
 - 在宿主工作区中，Taro 4 的 service、helper 声明可能解析到 UI 测试依赖的 Taro 3 配置类型，触发 `cssMinimizer` 的 `TS2322`。supporter 的 TypeScript 配置现在优先使用自身声明的 Taro 类型。
 - 直接在示例目录打包的结果位于 `dist_htyf/`。执行 `pnpm verify:htyf` 检查当前包，执行 `pnpm verify:htyf ios` 或 `pnpm verify:htyf android` 复查宿主命令生成的分平台包。请勿把 `dist.dgz` 改为 `dist.zip`，可直接执行 `unzip -l dist_htyf/dist.dgz` 检查内容。
@@ -38,14 +38,14 @@ pnpm --dir examples/taro build:htyf:mp --platform ios
 pnpm --dir examples/taro verify:htyf
 ```
 
-单独构建使用 `examples/taro/dist_htyf/`，下次成功打包会替换此目录。切换平台前先保存产物。两端文件同名，上传到同一目录会相互覆盖，发布时需配置各自的资源目录及宿主分发策略。
+单独构建使用 `examples/taro/dist_htyf/`，下次成功打包会替换此目录。切换平台前先保存产物。双端发布启用 `platformZip: true` 后，宿主根据 `dist.[PLATFORM].dgz` 选择资源。在 demo 仓库将两个平台的包分别保存为 `dist.ios.dgz`、`dist.android.dgz`，保留相同的内外配置。
 
 ## 从页面到宿主
 
 | 环节 | 关键文件 | 行为 |
 | --- | --- | --- |
 | 平台命令 | `packages/taro-plugin-platform/src/program.ts` | Taro 根据 `config/index.ts` 注册 `htyf`。交互打包和调试会确认并写入版本号。非交互模式读取现有版本。 |
-| 标识与入口 | `packages/taro-plugin-platform/src/htyf-build.ts` | 读取 `htyf.config.json` 的 `name`、`appid`、`assetsHost` 和 `package.json` 的 `version`，生成容器名 `plugin_taro_v1_0_18`，约定暴露 `./App`。 |
+| 标识与入口 | `packages/taro-plugin-platform/src/htyf-build.ts` | 读取 `htyf.config.json` 的 `name`、`appid`、`assetsHost` 和 `package.json` 的 `version`，生成容器名 `plugin_taro_v1_0_20`，约定暴露 `./App`。 |
 | 启动编译 | `packages/taro-rn-runner/src/index.ts`、`react-native.config.js` | 通过项目自带的 RN CLI 调用 Re.Pack 的 bundle 命令。工作目录、别名和联邦参数显式传给子进程，非零退出即停止。 |
 | Taro 转换 | `taro-rn-supporter/src/webpackLoader.ts`、`taro-rn-transformer` | 转换入口、路由、组件和样式。业务使用 `TARO_ENV=htyf`，保留 RN 的渲染和尺寸转换。文件优先级为目标系统、`.htyf`、`.rn`、默认实现。 |
 | 联邦构建 | `examples/taro/webpack.config.mjs` | Module Federation V2 生成命名容器，入口默认导出根组件。共享库版本来自平台插件的 `shared-output.json`，原生依赖写入 `manifest.json`。 |
@@ -66,7 +66,7 @@ pnpm --dir examples/taro verify:htyf
 
 ## 验收范围和发布前检查
 
-- 两端均校验了 296 条路由、36 项原生依赖版本、内外配置和二维码内容。iOS 包为 5,278,346 字节，Android 包为 5,277,922 字节。构建包含时间戳，大小可能略有差异。
+- 本次两端校验了 296 条路由、37 项原生依赖版本、内外配置和二维码内容。可在宿主根目录执行 `pnpm preview:taro:mp`，通过 adb 转发预览 Android 包。
 - `verify:htyf` 仅适用于本地可信示例。脚本执行联邦入口，检查 `init` 并调用 `get('./App')` 取得模块工厂。该检查不执行原生桥接和页面渲染。
 - 本次回归通过 92 项测试，包括平台与 runner 8 项、归档检查 3 项、源码转换 8 项、样式转换 28 项、CLI 21 项、宿主加载与缓存 24 项。另有原仓库标记为 `describe.skip` 的 8 项独立原生组件用例未执行。实际调用无效平台参数时退出码为 1。
 - 新项目模板在 `htyf-cli/packages/cli/_taro_temp_`。使用 `@htyf-mp/cli@0.7.19`、红糖 Taro 工具链 `0.7.13` 和 Taro `4.3.3`。旧插件 `0.7.11` 仍依赖 `@tarojs/service@4.2.0`，升级时请同时更新平台插件和 runner。

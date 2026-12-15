@@ -6,6 +6,9 @@ function readInfo(): Promise<Taro.getStorageInfo.SuccessCallbackOption> {
 }
 /** 存储示例独立命名空间，清空操作仅删除本示例创建的键。 */
 export const storageApi = {
+  setStorageSync: (key: string, data: unknown) => Taro.setStorageSync(prefix + key, data),
+  getStorageSync: (key: string) => Taro.getStorageSync(prefix + key),
+  removeStorageSync: (key: string) => Taro.removeStorageSync(prefix + key),
   setStorage: (options: Taro.setStorage.Option) => Taro.setStorage({ ...options, key: prefix + options.key }),
   getStorage: (options: Taro.getStorage.Option<unknown>) => Taro.getStorage({ ...options, key: prefix + options.key }),
   getStorageInfo: (options: Taro.getStorageInfo.Option = {}) => {

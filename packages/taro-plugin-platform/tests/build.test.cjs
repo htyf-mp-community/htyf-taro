@@ -24,13 +24,14 @@ test('packaging generates a share QR from final config and refreshes it on rebui
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.mkdirSync(path.join(root, 'dist'));
   fs.writeFileSync(path.join(root, 'dist/index.bundle'), 'test bundle');
-  fs.writeFileSync(path.join(root, 'htyf.config.json'), JSON.stringify({
-    name: '分享测试', appid: 'share-test', assetsHost: 'https://example.com/apps/test/',
-  }));
   const logs = [];
   t.mock.method(console, 'log', (...args) => logs.push(args.join(' ')));
   let previousQr;
   for (const version of ['1.0.0', '1.1.0']) {
+    const platformZip = version === '1.1.0';
+    fs.writeFileSync(path.join(root, 'htyf.config.json'), JSON.stringify({
+      name: '分享测试', appid: 'share-test', assetsHost: 'https://example.com/apps/test/', platformZip,
+    }));
     logs.length = 0;
     fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ version }));
     const { APP_EXPOSES_OPTIONS } = await getAppExposesOptions(root);
@@ -60,7 +61,7 @@ test('packaging generates a share QR from final config and refreshes it on rebui
       logs.findIndex(line => line.startsWith('压缩包已创建:')));
     const archive = new AdmZip(zipPath);
     assert.deepEqual(JSON.parse(archive.readAsText('app.json')), config);
-    assert.equal(config.zipUrl, 'https://example.com/apps/test/dist.dgz');
+    assert.equal(config.zipUrl, platformZip ? 'https://example.com/apps/test/dist.[PLATFORM].dgz' : 'https://example.com/apps/test/dist.dgz');
     assert.equal(archive.readAsText(filename), 'remote');
     assert.equal(archive.getEntry(filename + '.map'), null);
     assert.equal(archive.getEntry('qrcode.png'), null);
@@ -104,33 +105,41 @@ test('refuses an empty, native, stale or incomplete remote without replacing the
   assert.equal(fs.readFileSync(oldPackage, 'utf8'), 'previous');
 });
 
-test('debug server, QR and inner/outer config use the same LAN URLs', async t => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'htyf-debug-'));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const host = '192.0.2.3';
-  const port = 8100;
-  t.mock.method(require('systeminformation'), 'networkInterfaces', async () => [{ default: true, ip4: host }]);
-  t.mock.method(require('portfinder'), 'getPortPromise', async () => port);
-  t.mock.method(require('superstatic'), 'server', options => {
-    assert.deepEqual(options, { port, hostname: host, cwd: path.join(root, 'dist_htyf') });
-    return { listen(ready) { ready(); return new (require('node:events').EventEmitter)(); } };
+for (const loopback of [false, true]) {
+  test('debug server, QR and configs use matching ' + (loopback ? 'loopback' : 'LAN') + ' URLs', async t => {
+    const original = process.env.HTYF_DEBUG_LOOPBACK;
+    t.after(() => {
+      if (original === undefined) delete process.env.HTYF_DEBUG_LOOPBACK;
+      else process.env.HTYF_DEBUG_LOOPBACK = original;
+    });
+    process.env.HTYF_DEBUG_LOOPBACK = loopback ? '1' : '0';
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'htyf-debug-'));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const host = loopback ? '127.0.0.1' : '192.0.2.3';
+    const port = 8100;
+    t.mock.method(require('systeminformation'), 'networkInterfaces', async () => [{ default: true, ip4: '192.0.2.3' }]);
+    t.mock.method(require('portfinder'), 'getPortPromise', async () => port);
+    t.mock.method(require('superstatic'), 'server', options => {
+      assert.deepEqual(options, { port, hostname: host, cwd: path.join(root, 'dist_htyf') });
+      return { listen(ready) { ready(); return new (require('node:events').EventEmitter)(); } };
+    });
+    t.mock.method(console, 'log', () => {});
+    fs.writeFileSync(path.join(root, 'package.json'), '{"version":"1.0.0"}');
+    fs.writeFileSync(path.join(root, 'htyf.config.json'), '{"name":"test","appid":"demo","platformZip":true}');
+    const input = path.join(root, 'dist');
+    fs.mkdirSync(input);
+    const { APP_EXPOSES_OPTIONS: { filename, name, manifest } } = await getAppExposesOptions(root, input, true);
+    fs.writeFileSync(path.join(input, filename), 'remote');
+    fs.writeFileSync(manifest, '{"packages":{}}');
+    fs.writeFileSync(path.join(input, 'mf-manifest.json'), JSON.stringify({
+      name, metaData: { globalName: name, remoteEntry: { name: filename } }, exposes: [{ name: 'App' }],
+    }));
+    const archive = new AdmZip(await mpBuildShell(root, 'debug'));
+    const config = JSON.parse(fs.readFileSync(path.join(root, 'dist_htyf/app.json')));
+    assert.deepEqual(JSON.parse(archive.readAsText('app.json')), config);
+    assert.equal(config.appUrlConfig, 'http://' + host + ':' + port + '/app.json');
+    assert.equal(config.zipUrl, 'http://' + host + ':' + port + '/dist.dgz');
+    const share = 'https://mp.dagouzhi.com/share?data=' + encodeURIComponent(JSON.stringify(config));
+    assert.deepEqual(fs.readFileSync(path.join(root, 'dist_htyf/qrcode.png')), await QRCode.toBuffer(share, { scale: 6, margin: 4 }));
   });
-  t.mock.method(console, 'log', () => {});
-  fs.writeFileSync(path.join(root, 'package.json'), '{"version":"1.0.0"}');
-  fs.writeFileSync(path.join(root, 'htyf.config.json'), '{"name":"test","appid":"demo"}');
-  const input = path.join(root, 'dist');
-  fs.mkdirSync(input);
-  const { APP_EXPOSES_OPTIONS: { filename, name, manifest } } = await getAppExposesOptions(root, input, true);
-  fs.writeFileSync(path.join(input, filename), 'remote');
-  fs.writeFileSync(manifest, '{"packages":{}}');
-  fs.writeFileSync(path.join(input, 'mf-manifest.json'), JSON.stringify({
-    name, metaData: { globalName: name, remoteEntry: { name: filename } }, exposes: [{ name: 'App' }],
-  }));
-  const archive = new AdmZip(await mpBuildShell(root, 'debug'));
-  const config = JSON.parse(fs.readFileSync(path.join(root, 'dist_htyf/app.json')));
-  assert.deepEqual(JSON.parse(archive.readAsText('app.json')), config);
-  assert.equal(config.appUrlConfig, 'http://' + host + ':' + port + '/app.json');
-  assert.equal(config.zipUrl, 'http://' + host + ':' + port + '/dist.dgz');
-  const share = 'https://mp.dagouzhi.com/share?data=' + encodeURIComponent(JSON.stringify(config));
-  assert.deepEqual(fs.readFileSync(path.join(root, 'dist_htyf/qrcode.png')), await QRCode.toBuffer(share, { scale: 6, margin: 4 }));
-});
+}
