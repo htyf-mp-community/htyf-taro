@@ -35,6 +35,7 @@ export interface TransformEntry {
 }
 
 export interface AppConfig {
+  workers?: import('../workers').Workers
   pages: string[]
   subPackages?: SubPackage[]
   subpackages?: SubPackage[]

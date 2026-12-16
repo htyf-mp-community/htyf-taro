@@ -34,6 +34,8 @@ export const playgroundPages = [
   "playground/pages/components/pages/movable-view/movable-view",
   "playground/pages/apis/index",
   "playground/pages/apis/pages/basic/system/index",
+  "playground/pages/apis/pages/basic/ads/index",
+  "playground/pages/apis/pages/nav/programs/index",
   "playground/pages/apis/pages/surface/interactive/index",
   "playground/pages/apis/pages/surface/navigationBar/index",
   "playground/pages/apis/pages/surface/background/index",

@@ -7,18 +7,21 @@ exports[`app-loader app 1`] = `
 
 
   import { createReactNativeApp, createPageConfig } from '@htyf-mp/taro-runtime-rn'
-  import Component from './src/app'
-  import __taroPage0 from './src/pages/index/index';import __taroPage1 from './src/pages/expo/index';import __taroPage2 from './src/pages/app/index';import __taroPage3 from './src/pages/app/text';import __taroPage4 from './src/package1/pages/sub/test1';import __taroPage5 from './src/package1/pages/sub/app'
   import AppComponentConfig from './src/app.config';
   const __taroPage0Config = {};const __taroPage1Config = {};const __taroPage2Config = {};const __taroPage3Config = {};const __taroPage4Config = {};const __taroPage5Config = {}
 
-  AppComponentConfig.tabBar = {"backgroundColor":"#ffffff","color":"#999","selectedColor":"#ff552e","list":[{"pagePath":"pages/index/index","iconPath":"data:image/png;base64,","selectedIconPath":"data:image/png;base64,","text":"首页"},{"pagePath":"pages/expo/index","iconPath":"data:image/png;base64,","selectedIconPath":"data:image/png;base64,","text":"expo"}]}
-
-  const buildConfig = {"designWidth":750,"deviceRatio":{"640":1.17,"750":1,"828":0.905}}
-  const config = { appConfig: { ...buildConfig, ...AppComponentConfig } }
+  const buildConfig = { designWidth: 750, deviceRatio: {"640":1.17,"750":1,"828":0.905} }
+  const config = { taroVersion: "4.3.3",
+    appConfig: { ...buildConfig, ...AppComponentConfig, tabBar: {"backgroundColor":"#ffffff","color":"#999","selectedColor":"#ff552e","list":[{"pagePath":"pages/index/index","iconPath":"data:image/png;base64,","selectedIconPath":"data:image/png;base64,","text":"首页"},{"pagePath":"pages/expo/index","iconPath":"data:image/png;base64,","selectedIconPath":"data:image/png;base64,","text":"expo"}]} } }
   global.__taroAppConfig = config
+  // Bind even when app code uses only wx or Metro defers its first Taro import.
+  require('@htyf-mp/taro-rn')
+  const loadDefault = mod => mod && mod.default !== undefined ? mod.default : mod
+  const Component = loadDefault(require('./src/app'))
+
+  const __taroPage0 = loadDefault(require('./src/pages/index/index'));const __taroPage1 = loadDefault(require('./src/pages/expo/index'));const __taroPage2 = loadDefault(require('./src/pages/app/index'));const __taroPage3 = loadDefault(require('./src/pages/app/text'));const __taroPage4 = loadDefault(require('./src/package1/pages/sub/test1'));const __taroPage5 = loadDefault(require('./src/package1/pages/sub/app'))
   config['pageList'] = [{name:'pagesIndexIndex',pagePath:'/pages/index/index',component:createPageConfig(__taroPage0,{...__taroPage0Config,pagePath:'/pages/index/index'})},{name:'pagesExpoIndex',pagePath:'/pages/expo/index',component:createPageConfig(__taroPage1,{...__taroPage1Config,pagePath:'/pages/expo/index'})},{name:'pagesAppIndex',pagePath:'/pages/app/index',component:createPageConfig(__taroPage2,{...__taroPage2Config,pagePath:'/pages/app/index'})},{name:'pagesAppText',pagePath:'/pages/app/text',component:createPageConfig(__taroPage3,{...__taroPage3Config,pagePath:'/pages/app/text'})},{name:'package1PagesSubTest1',pagePath:'/package1/pages/sub/test1',component:createPageConfig(__taroPage4,{...__taroPage4Config,pagePath:'/package1/pages/sub/test1'})},{name:'package1PagesSubApp',pagePath:'/package1/pages/sub/app',component:createPageConfig(__taroPage5,{...__taroPage5Config,pagePath:'/package1/pages/sub/app'})}]
-  const Root = () => createReactNativeApp(Component,config,createPageConfig(__taroPage0,{...__taroPage0Config,pagePath:'/pages/index/index'}))
+  const Root = () => createReactNativeApp(Component,config,config.pageList[0].component)
 
 
 

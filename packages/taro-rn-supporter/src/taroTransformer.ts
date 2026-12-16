@@ -23,6 +23,7 @@ const transform = async ({ src, filename, options }) => {
   const entry = rnConfig?.entry || 'app'
   const isConfigFile = /\.config\.(t|j)sx?$/.test(filename)
   const { plugins } = getBabelConfig(config, isConfigFile)
+  if (filename.endsWith('.wxs')) return babelTransform({ src, filename, options, plugins })
   const rules: Record<string, any> = [
     {
       test: /\.(css|scss|sass|less|styl|stylus|pcss)/,

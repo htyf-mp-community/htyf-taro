@@ -1,0 +1,1 @@
+export { loadFontFace } from '../assets'

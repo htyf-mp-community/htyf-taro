@@ -7,6 +7,8 @@ import { camelCase } from 'lodash'
 import { StyleProp, ViewStyle } from 'react-native'
 
 import { navigationRef, setPageNotFoundHandler } from './rootNavigation'
+import { containerRouter, openSource } from './openContainer'
+import OpenScreen from './view/OpenScreen'
 import { getCurrentJumpUrl, getTabItemConfig, getTabVisible, handleUrl, setTabConfig } from './utils/index'
 import BackButton from './view/BackButton'
 import HeadTitle from './view/HeadTitle'
@@ -76,6 +78,7 @@ export interface RouterConfig {
   linkPrefix?: string[]
   htyfConfig?: RNConfig
   initParams?:Record<string, any> // 原生启动传递的参数
+  restoreLatest?: boolean
   initPath?: string // 原生启动时传入的参数路径
   entryPagePath?: string // 默认启动路径
 }
@@ -122,6 +125,17 @@ function getTabNames (config: RouterConfig) {
     return camelCase(pagePath)
   })
   return tabNames
+}
+
+// Rebuild only the home and latest routes. The saved query belongs to the
+// restored instance, not to every later navigation to the same screen.
+function restoredStack (config: RouterConfig, initial: ReturnType<typeof initialRoute>) {
+  if (!config.restoreLatest) return
+  const home = initialRoute({ ...config, initPath: '', initParams: {} })
+  const root = getTabNames(config).includes(home.name) ? 'tabNav' : home.name
+  const latest = { name: initial.name, params: initial.query }
+  const routes = root === initial.name ? [latest] : [{ name: root }, latest]
+  return { index: routes.length - 1, routes }
 }
 
 function getPageList (config: RouterConfig) {
@@ -208,8 +222,7 @@ function createTabStack (config: RouterConfig, parentProps: any, screenOptions) 
   const tabList: any = []
   const tabOptions: TabOptions = rnConfig?.tabOptions || {}
   tabBar?.list.forEach((item, index) => {
-    const defaultOptions = Object.assign({}, { tabBarVisible: config.tabBar?.custom ? false : getTabVisible() }, getTabItemOptions(item, index))
-    const tabItemOptions = Object.assign({}, defaultOptions, tabOptions, { headerShown: false, title: item.text })
+    const tabItemOptions = Object.assign({}, getTabItemOptions(item, index), tabOptions, { headerShown: false, title: item.text })
     setTabConfig('tabBarVisible', tabItemOptions.tabBarVisible)
     const path = item.pagePath.startsWith('/') ? item.pagePath : `/${item.pagePath}`
     const tabName = camelCase(path)
@@ -253,7 +266,7 @@ function createTabStack (config: RouterConfig, parentProps: any, screenOptions) 
   return <Tab.Navigator
     id="tabNavigator"
     {...tabProps}
-    tabBar={(props) => createTabBar(props, tabOptions, tabBarOptions)}
+    tabBar={(props) => tabBar?.custom ? null : createTabBar(props, tabOptions, tabBarOptions)}
     initialRouteName={tabInitRouteName}
     screenOptions={screenOptions}
     children={tabList}
@@ -349,6 +362,24 @@ function handlePageNotFound (action, options) {
   defaultOnUnhandledAction(action)
 }
 
+export function containerScreenOptions ({ route }) {
+  if (!openSource(route)) return {}
+  return {
+    presentation: 'transparentModal' as const,
+    animation: 'none' as const,
+    gestureEnabled: false,
+    detachPreviousScreen: false,
+    cardStyleInterpolator: CardStyleInterpolators.forNoAnimation,
+    contentStyle: { backgroundColor: 'transparent' },
+    cardStyle: { backgroundColor: 'transparent' }
+  }
+}
+
+function containerLayout ({ route, navigation, children }) {
+  const source = openSource(route)
+  return source ? <OpenScreen source={source} navigation={navigation}>{children}</OpenScreen> : children
+}
+
 function createTabNavigate (config: RouterConfig, options: RouterOption) {
   const Stack = config.htyfConfig?.useNativeStack ? createNativeStackNavigator() : createStackNavigator()
   const pageList = getPageList(config)
@@ -358,6 +389,7 @@ function createTabNavigate (config: RouterConfig, options: RouterOption) {
   const initial = initialRoute(config)
   
   return <NavigationContainer
+    initialState={restoredStack(config, initial)}
     // @ts-expect-error navigationRef is not parametrized correctly
     ref={navigationRef}
     linking={linking}
@@ -366,6 +398,8 @@ function createTabNavigate (config: RouterConfig, options: RouterOption) {
     <Stack.Navigator
       detachInactiveScreens={false}
       {...stackProps}
+      UNSTABLE_router={containerRouter}
+      screenLayout={containerLayout}
       // @ts-ignore
       screenOptions={screenOptions}
       initialRouteName={getTabNames(config).includes(initial.name) ? 'tabNav' : initial.name}
@@ -377,11 +411,12 @@ function createTabNavigate (config: RouterConfig, options: RouterOption) {
         }}
       >{(props) => createTabStack(config, props, screenOptions)}</Stack.Screen>
       {pageList.map(item => {
-        const initParams = initial.name === item.name ? initial.query : {}
+        const initParams = !config.restoreLatest && initial.name === item.name ? initial.query : {}
         return <Stack.Screen
           key={item.name}
           name={item.name}
           component={item.component}
+          options={containerScreenOptions}
           initialParams={initParams}
         ></Stack.Screen>
       })}
@@ -399,6 +434,7 @@ function createStackNavigate (config: RouterConfig, options:RouterOption) {
   const initial = initialRoute(config)
 
   return <NavigationContainer
+    initialState={restoredStack(config, initial)}
     // @ts-expect-error navigationRef is not parametrized correctly
     ref={navigationRef}
     linking={linking}
@@ -407,12 +443,15 @@ function createStackNavigate (config: RouterConfig, options:RouterOption) {
     <Stack.Navigator
       detachInactiveScreens={false}
       {...stackProps}
+      UNSTABLE_router={containerRouter}
+      screenLayout={containerLayout}
       // @ts-ignore
       screenOptions={screenOptions}
       initialRouteName={initial.name}
     >{pageList.map(item => {
-        const initParams = initial.name === item.name ? initial.query : {}
-        return <Stack.Screen key={item.name} name={item.name} component={item.component} initialParams={initParams} />
+        const initParams = !config.restoreLatest && initial.name === item.name ? initial.query : {}
+        return <Stack.Screen key={item.name} name={item.name} component={item.component}
+          options={containerScreenOptions} initialParams={initParams} />
       })}</Stack.Navigator>
   </NavigationContainer>
 }

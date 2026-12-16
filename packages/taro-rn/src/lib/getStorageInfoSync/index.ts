@@ -1,7 +1,4 @@
-import { getMMKVStorage, getStorageCurrentSize } from '../../utils/mmkvStorage'
+import { withHost } from '../../utils/host'
+import { storage } from '../storage'
 
-export function getStorageInfoSync () {
-  const mmkv = getMMKVStorage()
-  const keys = mmkv.getAllKeys()
-  return { keys, currentSize: getStorageCurrentSize(mmkv, keys), limitSize: Infinity }
-}
+export const getStorageInfoSync = withHost('getStorageInfoSync', storage.getStorageInfoSync)

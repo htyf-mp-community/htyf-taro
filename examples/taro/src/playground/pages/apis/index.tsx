@@ -39,6 +39,9 @@ export default class Index extends Component<never, any> {
             {
               id: 'system',
               name: '系统',
+            }, {
+              id: 'ads',
+              name: '广告',
             }
           ]
         },
@@ -46,7 +49,7 @@ export default class Index extends Component<never, any> {
           id: "nav",
           name: "路由",
           open: false,
-          pages: []
+          pages: [{ id: 'programs', name: '小程序间跳转' }]
         },
         {
           id: "",

@@ -6,6 +6,8 @@
 
 在项目根目录配置 `htyf.config.json` 的应用名称 `name`、标识 `appid` 和 HTTP(S) 资源目录 `assetsHost`。版本来自 `package.json`。
 
+可选字段 `envVersion` 支持 `develop`、`trial`、`release`。打包默认使用 `release`，调试固定为 `develop`。公开配置 `extConfig` 必须是 JSON 对象，页面可通过 `Taro.getExtConfigSync()` 获取。其内容会写入 app.json、压缩包和分享二维码，请勿放入凭据或私有信息。
+
 ```sh
 # 交互菜单，支持本地开发、真机调试、打包及同步依赖
 pnpm exec taro build --type htyf

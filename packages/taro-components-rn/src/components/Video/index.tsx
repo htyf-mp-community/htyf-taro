@@ -11,7 +11,8 @@ import {
   type VideoPlayer,
 } from 'expo-video'
 import React, { Component, createRef } from 'react'
-import { ImageStyle, type ViewStyle } from 'react-native'
+import { QueryContext } from '../../query'
+import { ImageStyle, StatusBar, Text as NativeText, type ViewStyle } from 'react-native'
 
 import Image from '../Image'
 import Text from '../Text'
@@ -28,19 +29,17 @@ const ObjectFit: Record<string, VideoContentFit> = {
   cover: 'cover',
 }
 
-declare const global: any
-
-global._taroVideoMap = global._taroVideoMap || {}
-
-interface TaroVideoRef {
-  playAsync: () => Promise<void>
-  pauseAsync: () => Promise<void>
-  stopAsync: () => Promise<void>
-  setPositionAsync: (status: { positionMillis: number }) => Promise<void>
-  setRateAsync: (rate: number) => Promise<void>
-  setStatusAsync: (status: { positionMillis?: number }) => Promise<void>
-  presentFullscreenPlayer: () => Promise<void>
-  dismissFullscreenPlayer: () => Promise<void>
+export interface VideoHandle {
+  play(): void
+  pause(): void
+  stop(): void
+  seek(seconds: number): void
+  playbackRate(rate: number): void
+  fullScreen(enter: boolean): void
+  statusBar(hidden: boolean): void
+  background(enabled: boolean): void
+  exitPictureInPicture(): Promise<void>
+  sendDanmu(message: { text: string, color?: string }): void
 }
 
 interface Props extends VideoProps {
@@ -80,7 +79,21 @@ class _Video extends Component<Props, any> {
   }
 
   player: VideoPlayer | null = null
-  taroVideoRef: TaroVideoRef | null = null
+  static contextType = QueryContext
+  private get queryScope () { return this.context as React.ContextType<typeof QueryContext> }
+  private picture = false
+  private onPicture = (value: boolean) => {
+    if (!this.player || this.picture === value) return
+    this.picture = value
+    this.queryScope?.players.picture(this, value, () => {
+      void this.videoViewRef.current?.stopPictureInPicture().catch(() => {})
+    })
+    const notify = value ? this.props.onEnterPictureInPicture : this.props.onLeavePictureInPicture
+    notify?.({ detail: {} } as any)
+  }
+  private unregister?: () => void
+  private statusEntry?: ReturnType<typeof StatusBar.pushStackEntry>
+  private danmuTimer?: ReturnType<typeof setTimeout>
   videoViewRef = createRef<InstanceType<typeof VideoView>>()
   subscriptions: EventSubscription[] = []
 
@@ -124,7 +137,32 @@ class _Video extends Component<Props, any> {
     this.createPlayer()
   }
 
+  private bindController () {
+    this.unregister?.()
+    const player = this.player
+    if (!player || !this.props.id) return
+    this.unregister = this.queryScope?.registerVideo(this.props.id, {
+      play: () => player.play(), pause: () => player.pause(),
+      stop: () => { player.pause(); player.currentTime = 0 },
+      seek: seconds => { player.currentTime = seconds },
+      playbackRate: rate => { player.playbackRate = rate },
+      fullScreen: enter => enter ? this.requestFullScreen() : this.exitFullScreen(),
+      statusBar: hidden => hidden ? this.hideStatusBar() : this.showStatusBar(),
+      background: enabled => { player.staysActiveInBackground = enabled },
+      exitPictureInPicture: async () => {
+        if (!this.videoViewRef.current) throw new Error('video unavailable')
+        await this.videoViewRef.current.stopPictureInPicture()
+      },
+      sendDanmu: message => {
+        clearTimeout(this.danmuTimer)
+        this.setState({ message })
+        this.danmuTimer = setTimeout(() => this.setState({ message: null }), 4000)
+      }
+    })
+  }
+
   componentDidMount(): void {
+    this.bindController()
     const player = this.player
     if (!player) return
 
@@ -142,6 +180,7 @@ class _Video extends Component<Props, any> {
   }
 
   componentDidUpdate(prevProps: Props): void {
+    if (prevProps.id !== this.props.id) this.bindController()
     const player = this.player
     if (!player) return
 
@@ -157,29 +196,26 @@ class _Video extends Component<Props, any> {
       player.muted = !!this.props.muted
     }
 
-    const shouldPlay = this.state.shouldPlay || this.props.autoplay
-    if (shouldPlay && !player.playing) {
-      player.play()
-    } else if (!shouldPlay && player.playing) {
-      player.pause()
+    // A time-update render must not undo a user pause or a context play command.
+    if (prevProps.autoplay !== this.props.autoplay || prevProps.src !== this.props.src) {
+      if (this.props.autoplay) player.play()
+      else if (prevProps.autoplay) player.pause()
     }
   }
 
   componentWillUnmount(): void {
-    const { id } = this.props
-    if (id && global._taroVideoMap[id] === this.taroVideoRef) {
-      delete global._taroVideoMap[id]
-    }
-
+    if (this.picture) this.queryScope?.players.picture(this, false)
+    this.unregister?.()
+    clearTimeout(this.danmuTimer)
+    if (this.statusEntry) StatusBar.popStackEntry(this.statusEntry)
     this.subscriptions.forEach((subscription) => subscription.remove())
     this.subscriptions = []
     this.player?.release()
     this.player = null
-    this.taroVideoRef = null
   }
 
   createPlayer = (): void => {
-    const { src, loop, muted, initialTime, id } = this.props
+    const { src, loop, muted, initialTime } = this.props
     const player = createVideoPlayer(src ? { uri: src } : null)
     player.loop = !!loop
     player.muted = !!muted
@@ -190,41 +226,7 @@ class _Video extends Component<Props, any> {
     }
 
     this.player = player
-    this.taroVideoRef = this.createTaroVideoRef(player)
-    if (id) {
-      global._taroVideoMap[id] = this.taroVideoRef
-    }
   }
-
-  createTaroVideoRef = (player: VideoPlayer): TaroVideoRef => ({
-    playAsync: async () => {
-      player.play()
-    },
-    pauseAsync: async () => {
-      player.pause()
-    },
-    stopAsync: async () => {
-      player.pause()
-      player.currentTime = 0
-    },
-    setPositionAsync: async ({ positionMillis }) => {
-      player.currentTime = positionMillis / 1000
-    },
-    setRateAsync: async (rate) => {
-      player.playbackRate = rate
-    },
-    setStatusAsync: async ({ positionMillis }) => {
-      if (positionMillis != null) {
-        player.currentTime = positionMillis / 1000
-      }
-    },
-    presentFullscreenPlayer: async () => {
-      this.videoViewRef.current?.enterFullscreen()
-    },
-    dismissFullscreenPlayer: async () => {
-      this.videoViewRef.current?.exitFullscreen()
-    },
-  })
 
   buildPlaybackStatus = (player: VideoPlayer) => ({
     isLoaded: player.status === 'readyToPlay' || player.status === 'loading',
@@ -352,11 +354,13 @@ class _Video extends Component<Props, any> {
   }
 
   showStatusBar = (): void => {
-    console.error('暂不支持 videoContext.showStatusBar')
+    if (this.statusEntry) StatusBar.popStackEntry(this.statusEntry)
+    this.statusEntry = StatusBar.pushStackEntry({ hidden: false })
   }
 
   hideStatusBar = (): void => {
-    console.error('暂不支持 videoContext.hideStatusBar')
+    if (this.statusEntry) StatusBar.popStackEntry(this.statusEntry)
+    this.statusEntry = StatusBar.pushStackEntry({ hidden: true })
   }
 
   requestFullScreen = (): void => {
@@ -381,10 +385,7 @@ class _Video extends Component<Props, any> {
           orientation: videoTrack.size.width >= videoTrack.size.height ? 'landscape' : 'portrait',
         }
       : {}
-    // @ts-ignore
-    status.duration = status.durationMillis
-    // @ts-ignore
-    this.props.onLoadedMetaData && this.props.onLoadedMetaData({ detail: { ...naturalSize, ...status } })
+    this.props.onLoadedMetaData?.({ detail: { ...naturalSize, ...status, duration: status.durationMillis / 1000 } } as any)
   }
 
   onFullscreenChange = (fullScreen: boolean, fullscreenUpdate: 0 | 1 | 2 | 3): void => {
@@ -407,8 +408,9 @@ class _Video extends Component<Props, any> {
   }
 
   onPlaybackStatusUpdate = (event: ReturnType<_Video['buildPlaybackStatus']>): void => {
-    // @ts-ignore
-    this.props.onTimeUpdate && this.props.onTimeUpdate(event)
+    this.props.onTimeUpdate?.({ ...event, detail: {
+      currentTime: event.positionMillis / 1000, duration: event.durationMillis / 1000
+    } } as any)
     // @ts-ignore
     const { didJustFinish, isPlaying } = event
     if (didJustFinish) {
@@ -442,8 +444,7 @@ class _Video extends Component<Props, any> {
       this.props.duration || this.state.duration || null
     )
 
-    // 第一次不显示又无法自动播放
-    const showPlayBtn = this.state.isFirst ? true : showCenterPlayBtn
+    const showPlayBtn = showCenterPlayBtn !== false
 
     const videoNode = (
       <View
@@ -459,17 +460,24 @@ class _Video extends Component<Props, any> {
             style={Object.assign({ width: '100%', height: '100%' }, style) as Record<string, ViewStyle['width']>}
             contentFit={ObjectFit[objectFit] || 'contain'}
             nativeControls={controls}
+            allowsPictureInPicture={!!this.props.pictureInPictureMode?.length}
+            startsPictureInPictureAutomatically={!!this.props.pictureInPictureMode?.includes('push')}
+            onPictureInPictureStart={() => this.onPicture(true)}
+            onPictureInPictureStop={() => this.onPicture(false)}
             fullscreenOptions={{ enable: true }}
             onFullscreenEnter={() => this.onFullscreenChange(true, 1)}
             onFullscreenExit={() => this.onFullscreenChange(false, 3)}
           />
         ) : null}
-        {poster && controls && !this.state.isPlaying ? (
+        {poster && this.state.isFirst && !this.state.isPlaying ? (
           <Image
             src={poster}
+            mode={objectFit === 'cover' ? 'aspectFill' : objectFit === 'fill' ? 'scaleToFill' : 'aspectFit'}
             style={[
               {
                 position: 'absolute',
+                width: '100%',
+                height: '100%',
                 top: 0,
                 right: 0,
                 bottom: 0,
@@ -488,6 +496,10 @@ class _Video extends Component<Props, any> {
             <Text style={Styles['taro-video-cover-duration']}>{duration}</Text>
           </View>
         )}
+        {this.state.message && <NativeText pointerEvents='none' style={{
+          position: 'absolute', left: 12, right: 12, top: 20, color: this.state.message.color || '#fff',
+          fontSize: 16, textShadowColor: '#000', textShadowRadius: 2
+        }}>{this.state.message.text}</NativeText>}
         {this.props.children}
       </View>
     )

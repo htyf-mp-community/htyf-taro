@@ -1,3 +1,5 @@
+import { resolveImageSource } from '../../resources'
+import { useQueryNode } from '../../query'
 /**
  * ✔ src
  * ✔ mode: Partial support
@@ -14,12 +16,13 @@
  * @warn 宽高为 0 的时候，不触发 onLoad，跟小程序不同
  */
 import * as React from 'react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Image, ImageResolvedAssetSource, ImageSourcePropType, LayoutChangeEvent, StyleSheet } from 'react-native'
 
 import { omit } from '../../utils'
 import { ClickableProps } from '../hooks/PropsType'
 import useClickable from '../hooks/useClickable'
+import { useAnimation } from '../hooks/useAnimation'
 import { ImageProps, ResizeMode, ResizeModeMap } from './PropsType'
 
 // fix: https://github.com/facebook/metro/issues/836
@@ -50,14 +53,21 @@ const _Image: React.ComponentType<ImageProps & ClickableProps> = (props: ImagePr
   src: '',
   mode: 'scaleToFill'
 }) => {
+  const queryRef = useQueryNode<Image>(props)
   const ref = useRef({
     hasLayout: false
   })
 
   const [ratio, setRatio] = useState(0)
   const [layoutWidth, setLayoutWidth] = useState(0)
-  const newProps = useClickable(props)
-  const { style, src, mode = 'scaleToFill', svg = false, onLoad, onError } = newProps
+  const newProps = useAnimation(useClickable(props))
+  const { style, src: input, mode = 'scaleToFill', svg = false, onLoad, onError } = newProps
+  const src = useMemo(() => {
+    try { return resolveImageSource(input) } catch { return undefined }
+  }, [input])
+  useEffect(() => {
+    if (src === undefined && input) onError?.({ detail: { errMsg: 'invalid or revoked buffer URL' } })
+  }, [src, input])
 
   const _onError = useCallback(() => {
     if (!onError) return
@@ -67,7 +77,7 @@ const _Image: React.ComponentType<ImageProps & ClickableProps> = (props: ImagePr
   }, [onError])
 
   const _onLoad = useCallback((): void => {
-    if (!onLoad) return
+    if (!onLoad || src === undefined) return
     if (typeof src === 'string') {
       Image.getSize(
         src as string,
@@ -89,7 +99,7 @@ const _Image: React.ComponentType<ImageProps & ClickableProps> = (props: ImagePr
         detail: { width, height }
       })
     }
-  }, [onLoad])
+  }, [onLoad, src])
 
   const onLayout = (event: LayoutChangeEvent): void => {
     const { width: layoutWidth } = event.nativeEvent.layout
@@ -107,7 +117,7 @@ const _Image: React.ComponentType<ImageProps & ClickableProps> = (props: ImagePr
     if (mode !== 'widthFix') return
     if (typeof src === 'string') {
       Image.getSize(
-        props.src,
+        src,
         (width, height) => {
           if (ref.current.hasLayout) return
           setRatio(height / width)
@@ -123,11 +133,12 @@ const _Image: React.ComponentType<ImageProps & ClickableProps> = (props: ImagePr
 
   useEffect(() => {
     ref.current.hasLayout = false
-    loadImg(props)
-  }, [props.src, ref])
+    if (src !== undefined) loadImg(props)
+  }, [src, ref, mode])
 
   const flattenStyle = StyleSheet.flatten(style) || {}
 
+  if (src === undefined) return null
   const defaultWidth = flattenStyle.width || 300
   const defaultHeight = flattenStyle.height || 225
 
@@ -177,6 +188,7 @@ const _Image: React.ComponentType<ImageProps & ClickableProps> = (props: ImagePr
 
   return (
     <Image
+      ref={queryRef}
       testID='image'
       source={source}
       resizeMode={rMode}

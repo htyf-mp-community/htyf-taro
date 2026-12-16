@@ -1,0 +1,1 @@
+export { pauseVoice } from '../audio'

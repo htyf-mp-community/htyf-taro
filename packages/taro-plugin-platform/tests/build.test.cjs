@@ -31,6 +31,7 @@ test('packaging generates a share QR from final config and refreshes it on rebui
     const platformZip = version === '1.1.0';
     fs.writeFileSync(path.join(root, 'htyf.config.json'), JSON.stringify({
       name: '分享测试', appid: 'share-test', assetsHost: 'https://example.com/apps/test/', platformZip,
+      ...(platformZip ? {envVersion: 'trial', extConfig: {shop: {id: 'demo'}}} : {}),
     }));
     logs.length = 0;
     fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ version }));
@@ -49,6 +50,8 @@ test('packaging generates a share QR from final config and refreshes it on rebui
     const zipPath = await mpBuildShell(root, 'build');
     const config = JSON.parse(fs.readFileSync(path.join(root, 'dist_htyf/app.json')));
     assert.equal(config.version, version);
+    assert.equal(config.envVersion, platformZip ? 'trial' : 'release');
+    assert.deepEqual(config.extConfig, platformZip ? {shop: {id: 'demo'}} : undefined);
     const shareUrl = logs.find(line => line.startsWith('分享链接: ')).slice('分享链接: '.length);
     assert.equal(new URL(shareUrl).origin, 'https://mp.dagouzhi.com');
     assert.equal(new URL(shareUrl).pathname, '/share');
@@ -100,6 +103,9 @@ test('refuses an empty, native, stale or incomplete remote without replacing the
   mf.exposes.push({ name: './App', assets: { js: { async: ['page.chunk.bundle'] } } });
   fs.writeFileSync(path.join(input, 'mf-manifest.json'), JSON.stringify(mf));
   await assert.rejects(build, /page.chunk.bundle/);
+  fs.writeFileSync(path.join(input, 'page.chunk.bundle'), 'page');
+  fs.writeFileSync(path.join(input, filename), 'n.e("htyf-lazy-0123456789abcdef")');
+  await assert.rejects(build, /htyf-lazy-0123456789abcdef.chunk.bundle/);
   fs.writeFileSync(configPath, JSON.stringify({ ...config, assetsHost: 'invalid' }));
   await assert.rejects(getAppExposesOptions(root), /assetsHost/);
   assert.equal(fs.readFileSync(oldPackage, 'utf8'), 'previous');

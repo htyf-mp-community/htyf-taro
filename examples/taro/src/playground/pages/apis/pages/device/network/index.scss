@@ -1,1 +1,25 @@
 @import "../../../../../styles/common.scss";
+
+.wifi-panel {
+  background-color: #ffffff;
+  border-radius: 16px;
+  padding: 24px;
+  margin-bottom: 30px;
+}
+.wifi-title {
+  font-size: 34px;
+  font-weight: 600;
+  color: #172c46;
+}
+.wifi-help {
+  color: #455a73;
+  margin-top: 12px;
+  margin-bottom: 16px;
+  font-size: 26px;
+  line-height: 38px;
+}
+.wifi-current {
+  margin-top: 24px;
+  color: #16624c;
+  font-size: 30px;
+}

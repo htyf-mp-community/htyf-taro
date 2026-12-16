@@ -1,0 +1,1 @@
+export { getBatteryInfoSync } from '../device'

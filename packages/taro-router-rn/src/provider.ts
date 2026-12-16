@@ -2,7 +2,9 @@ import { camelCase } from 'lodash'
 import * as React from 'react'
 
 import { navigationRef } from './rootNavigation'
+import { openSource } from './openContainer'
 import { getTabBarPages, getTabVisible } from './utils/index'
+import { PageNavigation } from './view/PageNavigation'
 
 interface PageProps {
   navigation: any
@@ -12,6 +14,13 @@ interface PageProps {
 }
 
 const globalAny: any = global
+
+export function homePath (config, currentPath: string) {
+  const pages = config?.pageList ?? []
+  const entry = config?.appConfig?.entryPagePath?.replace(/^\//, '')
+  const home = pages.find(page => page.pagePath.replace(/^\//, '') === entry) ?? pages[0]
+  if (home && home.pagePath.replace(/^\//, '') !== currentPath.replace(/^\//, '')) return home.pagePath
+}
 
 export class PageProvider extends React.Component<any> {
   constructor (props: PageProps) {
@@ -85,6 +94,15 @@ export class PageProvider extends React.Component<any> {
         headerShown: showHeader,
         headerTintColor: color
       }, screenOptions)
+      // The transparent presentation must keep the previous page visible.
+      // Do not reapply the app's default stack animation to a container push.
+      if (openSource(this.props.route)) {
+        for (const key of ['animation', 'presentation', 'gestureEnabled', 'cardStyleInterpolator',
+          'contentStyle', 'cardStyle', 'detachPreviousScreen']) delete navBarParams[key]
+      }
+      if (navBarParams.headerShown && !('headerLeft' in navBarParams) && !navBarParams.header && !this.isTabBarPage()) {
+        this.home = homePath(globalAny.__taroAppConfig, this.props.currentPath)
+      }
       // 页面的config
       if (pageConfig) {
         navigation.setOptions(navBarParams)
@@ -99,8 +117,13 @@ export class PageProvider extends React.Component<any> {
   }
 
   private unSubscribleFocus
+  private home?: string
 
   render () {
-    return this.props.children
+    const { children, navigation, route, pageReturn } = this.props
+    if (!pageReturn) return children
+    return React.createElement(React.Fragment, null,
+      React.createElement(PageNavigation, { control: pageReturn, navigation, routeKey: route.key, home: this.home }),
+      children)
   }
 }

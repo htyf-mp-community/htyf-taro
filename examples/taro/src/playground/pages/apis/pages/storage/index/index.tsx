@@ -1,10 +1,67 @@
-import { useState } from 'react';
-import NativeTaro from '@tarojs/taro';
+import { useEffect, useState } from 'react';
+import Taro from '@tarojs/taro';
 import { storageApi } from '../../../../../platform/storage';
-const Taro = { ...NativeTaro, ...storageApi };
 import { View, Text, Button, Input } from '@tarojs/components';
 
 import './index.scss'
+
+// The platform provides onBackgroundFetchData without a matching off method.
+const subscriptions = new WeakMap<object, Set<(message: string) => void>>()
+
+function BackgroundFetch () {
+  const [message, show] = useState('尚未读取缓存')
+  const [token, setToken] = useState('')
+  const describe = (kind: string, time: number) =>
+    time ? (kind === 'pre' ? '预拉取' : '周期更新') + ' · ' + new Date(time).toLocaleString() : '等待缓存写入'
+
+  useEffect(() => {
+    if (!Taro.canIUse('onBackgroundFetchData')) return
+    let listeners = subscriptions.get(Taro)
+    if (!listeners) {
+      listeners = new Set()
+      subscriptions.set(Taro, listeners)
+      Taro.onBackgroundFetchData(event => {
+        listeners?.forEach(fn => fn(describe(event.fetchType, event.timeStamp)))
+      })
+    }
+    listeners.add(show)
+    return () => { listeners.delete(show) }
+  }, [])
+
+  async function read (fetchType: 'pre' | 'periodic') {
+    if (!Taro.canIUse('getBackgroundFetchData.object.fetchType.' + fetchType)) {
+      show('宿主尚未配置此下载地址')
+      return
+    }
+    try {
+      const result = await Taro.getBackgroundFetchData({ fetchType })
+      show(describe(fetchType, result.timeStamp))
+    } catch { show('暂无缓存') }
+  }
+
+  return (
+    <View className='api-page-content common-border'>
+      <Text>后台数据</Text>
+      <Input password value={token} placeholder='输入测试用登录态' onInput={event => setToken(event.detail.value)} />
+      <Button disabled={!token} onClick={async () => {
+        try {
+          await Taro.setBackgroundFetchToken({ token })
+          setToken('')
+          show('登录态已保存')
+        } catch { show('保存失败') }
+      }}>保存测试登录态</Button>
+      <Button onClick={async () => {
+        try {
+          const result = await Taro.getBackgroundFetchToken()
+          show(result.token ? '已设置登录态' : '未设置登录态')
+        } catch { show('未读取到登录态') }
+      }}>检查登录态</Button>
+      <Button onClick={() => read('pre')}>读取预拉取缓存</Button>
+      <Button onClick={() => read('periodic')}>读取周期缓存</Button>
+      <Text>{message}</Text>
+    </View>
+  )
+}
 
 /**
  * 数据缓存
@@ -13,20 +70,20 @@ import './index.scss'
 const Index = () => {
 
   const [key, setKey] = useState('关键字');
-  const [allKey, setAllKey] = useState([]);
+  const [allKey, setAllKey] = useState<string[]>([]);
   const [data, setValue] = useState('值');
 
-  const _onInputKey = e => {
+  const _onInputKey = (e: {detail: {value: string}}) => {
     setKey(e.detail.value);
   }
 
-  const _onInputValue = e => {
+  const _onInputValue = (e: {detail: {value: string}}) => {
     setValue(e.detail.value);
   }
 
   const _getStorageInfo = () => {
-    Taro.getStorageInfo({
-      success: (res: any) => {
+    storageApi.getStorageInfo({
+      success: res => {
         setAllKey(res.keys);
       },
     }).catch(showFailure)
@@ -65,7 +122,7 @@ const Index = () => {
           type="primary"
           className="api-page-btn-success"
           onClick={() => {
-            Taro.setStorage({
+            storageApi.setStorage({
               key: key,
               data: data
             }).then(() => {
@@ -78,7 +135,7 @@ const Index = () => {
           type="primary"
           className="api-page-btn-success"
           onClick={() => {
-            Taro.getStorage({
+            storageApi.getStorage({
               key: key,
               success: res => {
                 Taro.showToast({ title: String(res.data), icon: 'none' })
@@ -95,28 +152,29 @@ const Index = () => {
           type="primary"
           className="api-page-btn-success"
           onClick={() => {
-            Taro.clearStorage().then(() => {
+            storageApi.clearStorage().then(() => {
               Taro.showToast({ title: '清除成功', icon: 'none' });
               _getStorageInfo();
             }).catch(showFailure);
           }}
         >Taro.clearStorage</Button>
         <Button onClick={() => {
-          Taro.setStorageSync(key, data)
+          storageApi.setStorageSync(key, data)
           _getStorageInfo()
         }}>Taro.setStorageSync</Button>
         <Button onClick={() => {
-          const value = Taro.getStorageSync(key)
+          const value = storageApi.getStorageSync(key)
           Taro.showToast({ title: value === '' ? '空值或键不存在' : String(value), icon: 'none' })
         }}>Taro.getStorageSync</Button>
         <Button onClick={() => {
-          Taro.removeStorageSync(key)
+          storageApi.removeStorageSync(key)
           _getStorageInfo()
         }}>Taro.removeStorageSync</Button>
       </View>
       <View className='api-page-content common-border'>
         <Text>Storage keys: {allKey.join('、')}</Text>
       </View>
+      {Taro.canIUse('setBackgroundFetchToken') && <BackgroundFetch />}
     </View>
   )
 }

@@ -1,3 +1,4 @@
+import { useQueryNode } from '../../query'
 /**
  * ✔ hoverStyle (hover-class)
  * ✘ hover-stop-propagation
@@ -15,6 +16,7 @@ import {
 
 import { extracteTextStyle, omit } from '../../utils'
 import { ClickableProps } from '../hooks/PropsType'
+import { useAnimation } from '../hooks/useAnimation'
 import useClickable, { clickableHandlers } from '../hooks/useClickable'
 import { _ViewProps } from './PropsType'
 
@@ -22,7 +24,7 @@ const stringToText = (child: any, props: any) => {
   // TODO: 实现小程序中效果
   if (typeof child === 'string' || typeof child === 'number') {
     // textNode节点
-    return <Text {...omit(props, clickableHandlers)}>{child}</Text>
+    return <Text {...omit(props, [...clickableHandlers, 'animation', 'onTransitionEnd'])}>{child}</Text>
   }
   return child
 }
@@ -48,11 +50,13 @@ const renderChildren = (children: React.ReactNode, props: any) => {
 }
 
 const _View: React.ForwardRefExoticComponent<_ViewProps & ClickableProps & React.RefAttributes<any>> = React.forwardRef((props: _ViewProps & ClickableProps, ref: React.ForwardedRef<any>) => {
-  const clickable = useClickable(props) // 性能优化：从HOC替换成hooks，减少一层组件实例
+  const queryRef = useQueryNode<View>(props, ref)
+  const clickable = useAnimation(useClickable(props))
   return (
     <View
-      ref={ref}
+      ref={queryRef}
       {...clickable}
+      collapsable={props.id || props.className ? false : props.collapsable}
     >
       {renderChildren(props.children, props)}
     </View>

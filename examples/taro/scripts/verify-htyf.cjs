@@ -23,6 +23,7 @@ async function verify() {
   const config = require('../htyf.config.json')
   const pkg = require('../package.json')
   assert.equal(app.appid, config.appid)
+  assert.deepEqual(app.extConfig, config.extConfig, '分发包缺少公开扩展配置或与源码不一致')
   const base = config.assetsHost.replace(/\/+$/, '')
   assert.equal(app.appUrlConfig, base + '/app.json')
   assert.equal(app.zipUrl, base + (config.platformZip ? '/dist.[PLATFORM].dgz' : '/dist.dgz'))
@@ -46,15 +47,47 @@ async function verify() {
   assert.deepEqual(fs.readFileSync(path.join(output, 'qrcode.png')), qr)
 
   const code = archive.readAsText(id + '.bundle')
+  assert.equal((code.match(/\.setSiblingWrapper=function\(/g) || []).length, 1,
+    '页面容器、位置面板及其他弹层必须在当前包内共用同一份 RootSiblings')
+  const lazy = archive.getEntries().filter(file => /^htyf-lazy-[a-f0-9]{16}\.chunk\.bundle$/.test(file.entryName))
+  const card = lazy.find(file => archive.readAsText(file).includes('取件柜已就绪'))
+  assert(card && !code.includes('取件柜已就绪'), '取件卡应独立于主入口')
+  assert(code.includes(card.entryName.split('.')[0]), '主入口缺少取件卡的异步加载函数')
+  assert(archive.readAsText(card).includes('globalThis.webpackChunk'), '异步组件必须注册到当前小程序的沙盒')
+  const worker = lazy.find(file => archive.readAsText(file).includes('workers/primes.js'))
+  assert(worker && worker !== card && !code.includes('workers/primes.js'), 'Worker 模块应单独打包')
+  assert(archive.readAsText(worker).includes('workers/count.js'), 'Worker 分包缺少入口')
+  assert(code.includes(worker.entryName.split('.')[0]), '主入口缺少 Worker 分包加载函数')
   const routes = fs.readFileSync(path.join(root, 'src/playground/routes.ts'), 'utf8')
   const pages = JSON.parse(routes.slice(routes.indexOf('=') + 1))
   for (const page of pages) assert(code.includes(page), page)
   // 走宿主使用的 MF2 请求名。工厂求值依赖原生运行时，留给宿主验收。
   const context = { console, setTimeout, clearTimeout, URL, __DEV__: false }
   context.global = context.self = context
-  vm.runInNewContext(code, context, { filename: id + '.bundle', timeout: 5000 })
+  const instrumented = code.replace(/__webpack_require__\.m\s*=\s*__webpack_modules__\b/,
+    'globalThis.loadExampleModule = __webpack_require__, $&')
+  vm.runInNewContext(instrumented, context, { filename: id + '.bundle', timeout: 5000 })
   assert.equal(typeof context[id].init, 'function')
   assert.equal(typeof (await context[id].get('./App')), 'function')
+  // Older webpack rules accept .wxs as JS but skip the per-page factory.
+  // Execute the shipped module and its dependency to detect that case.
+  const load = context.loadExampleModule
+  const shipped = marker => {
+    const ids = Object.keys(load.m).filter(key => load.m[key].toString().includes(marker))
+    assert.equal(ids.length, 1, '视图脚本模块缺失或重复 ' + marker)
+    return load(ids[0])
+  }
+  const { ScriptPage } = shipped('WXS page has been unloaded')
+  const factory = shipped('#ticket-code')
+  assert.equal(typeof factory, 'function', 'WXS 文件未经过红糖编译器')
+  const first = new ScriptPage(), second = new ScriptPage()
+  assert.equal(first.load(factory).ticket(7), '取件号 07')
+  assert.notEqual(first.load(factory), second.load(factory), 'WXS 模块跨页面共享')
+  first.dispose()
+  second.dispose()
+  const encoder = require('./bundle-audio.cjs')(code).createEncoder(44100, 1, 128000)
+  encoder.encode(new Int16Array(1152), () => {})
+  assert(encoder.flush().length > 0, '示例包无法编码 MP3')
   console.log(`${id} 通过校验，Taro ${taro}，红糖工具链 ${supporter}，${pages.length} 个页面，${native.length} 个原生依赖`)
 }
 

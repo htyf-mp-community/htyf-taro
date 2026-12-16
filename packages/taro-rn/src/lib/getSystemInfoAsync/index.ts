@@ -1,0 +1,1 @@
+export { getSystemInfoAsync } from '../device'

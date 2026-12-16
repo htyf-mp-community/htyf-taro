@@ -1,0 +1,1 @@
+export { onCompassChange } from '../compass'

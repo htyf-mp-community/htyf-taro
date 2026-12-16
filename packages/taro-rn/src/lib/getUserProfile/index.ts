@@ -1,1 +1,1 @@
-export { getUserProfile } from '../unsupportedApi'
+export { getUserProfile } from '../../hostApis'

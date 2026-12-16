@@ -1,8 +1,33 @@
     // @ts-ignore
 import { injectDefineConfigHeader } from '@tarojs/helper'
 import { PLATFORM_TYPE } from '@tarojs/shared'
+import { nativeComponents } from './nativeComponents'
+import { viewScripts } from './viewScripts'
 
 import type { IProjectConfig } from '@tarojs/taro/types/compile'
+import type { PluginObj } from '@babel/core'
+
+// React consumes JSX key before a component sees its props. Keep React's
+// reconciliation key and forward legacy literal keys from Taro's examples.
+export function shareElementKey ({ types: t }: typeof import('@babel/core')): PluginObj {
+  return {
+    visitor: {
+      JSXOpeningElement (path) {
+        const name = path.get('name')
+        if (!name.isJSXIdentifier() || !['@tarojs/components', '@htyf-mp/taro-components-rn']
+          .some(source => name.referencesImport(source, 'ShareElement'))) return
+        const attrs = path.node.attributes
+        if (attrs.some(item => t.isJSXAttribute(item) && item.name.name === 'mapkey')) return
+        const key = attrs.find(item => t.isJSXAttribute(item) && item.name.name === 'key')
+        if (!t.isJSXAttribute(key) || !key.value) return
+        // Never run a key expression with possible side effects twice.
+        const value = t.isJSXExpressionContainer(key.value) ? key.value.expression : key.value
+        if (!t.isStringLiteral(value) && !t.isIdentifier(value)) return
+        attrs.unshift(t.jsxAttribute(t.jsxIdentifier('mapkey'), t.cloneNode(key.value)))
+      }
+    }
+  }
+}
 
 function parseDefineConst (defineConstants: Record<string, string>) {
   const result = {}
@@ -53,7 +78,8 @@ function getDefineConstants (config: IProjectConfig) {
 
 export function getBabelConfig (config: IProjectConfig, isConfigFile = false) {
   const rnConfig = config?.htyf || {}
-  const plugins: any[] = []
+  const plugins: any[] = [shareElementKey, [viewScripts, { sourceRoot: config.sourceRoot }],
+    [nativeComponents, { sourceRoot: config.sourceRoot, isConfigFile }]]
   const { enableMultipleClassName = false, enableMergeStyle = false } = rnConfig
   plugins.push([
     'babel-plugin-transform-react-jsx-to-rn-stylesheet',

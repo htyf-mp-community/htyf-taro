@@ -1,6 +1,4 @@
-import { getMMKVStorage } from '../../utils/mmkvStorage'
+import { withHost } from '../../utils/host'
+import { storage } from '../storage'
 
-export function getStorageSync<T = any> (key: string): T | '' {
-  const value = getMMKVStorage().getString(key)
-  return value === undefined ? '' : JSON.parse(value)
-}
+export const getStorageSync = withHost('getStorageSync', storage.getStorageSync)

@@ -1,5 +1,6 @@
 // @ts-ignore
-import { transform } from '@htyf-mp/taro-rn-transformer'
+import { buildWorkers, getAppConfig, getConfigFilePath, transform } from '@htyf-mp/taro-rn-transformer'
+import { join } from 'node:path'
 import { rollupTransform } from '@htyf-mp/taro-rn-style-transformer'
 
 import { entryFilePath } from './defaults'
@@ -15,6 +16,9 @@ interface WebpackLoaderContext {
     platform?: 'android' | 'ios' | 'harmony'
   }
   resourcePath: string
+  resourceQuery?: string
+  addDependency: (file: string) => void
+  addContextDependency: (dir: string) => void
   rootContext: string
 }
 
@@ -50,6 +54,17 @@ export default async function taroWebpackLoader (
 
     const rnConfig = config.htyf || {}
     const entry = rnConfig.entry || 'app'
+    const base = join(this.rootContext || process.cwd(), config.sourceRoot || 'src')
+    const app = join(base, entry)
+    if (this.resourceQuery === '?htyf-workers') {
+      this.addDependency(getConfigFilePath(app))
+      const data = buildWorkers(base, getAppConfig(app).workers, (file: string, dir: boolean) => {
+        if (dir) this.addContextDependency(file)
+        else this.addDependency(file)
+      })
+      return callback(null, 'export default ' + data)
+    }
+    if (this.resourcePath.replace(/\\/g, '/').endsWith(entryFilePath)) this.addDependency?.(getConfigFilePath(app))
 
     const result = await Promise.resolve(transform({
       src: source,

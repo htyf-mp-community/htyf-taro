@@ -12,11 +12,12 @@ import mockRNCGeolocation from './__tests__/__mock__/mockRNCGeolocation'
 jest.mock('react-native-mmkv', () => {
   const stores = new Map<string, Map<string, string>>()
   return {
-    createMMKV: ({ id }: { id: string }) => {
-      let values = stores.get(id)
+    createMMKV: ({ id, path }: { id: string, path?: string }) => {
+      const store = JSON.stringify([path, id])
+      let values = stores.get(store)
       if (!values) {
         values = new Map()
-        stores.set(id, values)
+        stores.set(store, values)
       }
       return {
         set: (key: string, value: string) => values!.set(key, value),
@@ -71,6 +72,7 @@ const grantedPromise = jest.fn(() => Promise.resolve({
 
 jest.doMock('expo-image-picker', () => {
   return {
+    CameraType: { front: 'front', back: 'back' },
     MediaTypeOptions: { Images: 'Images', Videos: 'Videos', All: 'All' },
     requestMediaLibraryPermissionsAsync: grantedPromise,
     launchCameraAsync: jest.fn(),
@@ -80,13 +82,13 @@ jest.doMock('expo-image-picker', () => {
 
 jest.doMock('expo-location', () => {
   const expoLocation = jest.requireActual('expo-location') as any
-  expoLocation.requestForegroundPermissionsAsync = grantedPromise
-  return expoLocation
+  return { ...expoLocation, requestForegroundPermissionsAsync: grantedPromise, watchHeadingAsync: jest.fn() }
 })
 
 jest.doMock('expo-camera', () => {
   return {
     Camera: {
+    requestMicrophonePermissionsAsync: jest.fn().mockResolvedValue({ granted: true }),
     requestCameraPermissionsAsync: jest.fn(() => Promise.resolve({
       status: 'granted',
       granted: true,

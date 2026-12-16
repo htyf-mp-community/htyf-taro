@@ -1,0 +1,1 @@
+export { getBatteryInfo } from '../device'

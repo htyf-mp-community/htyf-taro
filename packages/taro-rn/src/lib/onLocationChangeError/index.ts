@@ -1,0 +1,1 @@
+export { onLocationChangeError } from '../location'

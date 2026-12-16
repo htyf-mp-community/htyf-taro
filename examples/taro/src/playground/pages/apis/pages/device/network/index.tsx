@@ -1,6 +1,14 @@
 import Taro from "@tarojs/taro";
 import { Button, View } from "@tarojs/components";
 import { useCallback, useEffect, useState } from "react";
+import UdpPanel from './UdpPanel'
+import TcpPanel from './TcpPanel'
+import QualityPanel from './QualityPanel'
+import ServicePanel from './ServicePanel'
+import WifiPanel from './WifiPanel'
+import NfcPanel from './NfcPanel'
+import PeripheralPanel from './PeripheralPanel'
+import BeaconPanel from './BeaconPanel'
 import JSONTree from '../../../../components/jsontree';
 
 import "./index.scss";
@@ -13,12 +21,12 @@ const Index = () => {
   const [networkStatus1, setNetworkStatus1] = useState({});
   const [networkStatus2, setNetworkStatus2] = useState({});
 
-  const _handleCallback1 = useCallback((res) => {
+  const _handleCallback1 = useCallback((res: Taro.onNetworkStatusChange.CallbackResult) => {
     console.log("回调函数 C1", res);
     setNetworkStatus1(res);
   }, []);
 
-  const _handleCallback2 = useCallback((res) => {
+  const _handleCallback2 = useCallback((res: Taro.onNetworkStatusChange.CallbackResult) => {
     console.log("回调函数 C2", res);
     setNetworkStatus2(res)
   }, []);
@@ -32,6 +40,14 @@ const Index = () => {
   return (
     <View className="api-page">
       <View className="api-page__body">
+        <WifiPanel />
+        <BeaconPanel />
+        <PeripheralPanel />
+        <NfcPanel />
+        <ServicePanel />
+        <QualityPanel />
+        <TcpPanel />
+        <UdpPanel />
         <Button
           type="primary"
           className="api-page-btn-success"

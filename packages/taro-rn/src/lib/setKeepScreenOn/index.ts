@@ -1,3 +1,4 @@
+import { hostClient } from '../../utils/host'
 import { activateKeepAwake, deactivateKeepAwake } from 'expo-keep-awake'
 
 import { errorHandler, successHandler } from '../../utils'
@@ -8,6 +9,8 @@ import { errorHandler, successHandler } from '../../utils'
  * @param {boolean} opts.keepScreenOn - 是否保持屏幕常亮
  */
 export async function setKeepScreenOn(opts: Taro.setKeepScreenOn.Option): Promise<Taro.setKeepScreenOn.Promised> {
+  const api = hostClient()?.taro
+  if (api?.setKeepScreenOn) return api.setKeepScreenOn(opts)
   const res = { errMsg: 'setKeepScreenOn:ok' } as any
   const { keepScreenOn, success, fail, complete } = opts
   try {

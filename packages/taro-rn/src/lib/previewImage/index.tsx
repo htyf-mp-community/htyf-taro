@@ -3,9 +3,11 @@ import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native'
 import ImageViewer from 'react-native-image-zoom-viewer'
 import RootSiblings from 'react-native-root-siblings'
 
-import { downloadFile } from '../file'
+import { hostClient } from '../../utils/host'
+import { invoke } from '../../utils/result'
+import { downloadFile, resolveImage } from '../file'
 import { LocalModal } from '../LocalModal'
-import { saveMedia } from '../media'
+import { saveImageToPhotosAlbum } from '../saveImageToPhotosAlbum'
 
 const styles = StyleSheet.create({
   mask: {
@@ -19,88 +21,41 @@ const styles = StyleSheet.create({
   }
 })
 
-export function previewImage(obj: Taro.previewImage.Option): void {
-  const {
-    current,
-    urls,
-    success,
-    fail,
-    complete
-  }: any = obj || {}
-  const index = urls.indexOf(current)
-  if (index === -1) {
-    throw new Error('"current" or "urls" is invalid')
-  }
-
-  let sibling
-
-  function onSwipeDown() {
-    sibling?.destroy()
-    sibling = undefined
-  }
-
-  function onSuccess() {
-    const rsp = { errMsg: 'previewImage:ok' }
-    onSwipeDown()
-    success?.(rsp)
-    complete?.(rsp)
-  }
-
-  function onFail(e) {
-    onSwipeDown()
-    fail?.({ errMsg: 'err', ...e })
-    complete?.('err', ...e)
-  }
-  // 长按保存图片
-  function saveImage(uri) {
-    downloadFile({
-      url: uri,
-      success({ tempFilePath }) {
-        const opts = {
-          filePath: tempFilePath,
-          success() {
-            Alert.alert(
-              'Success',
-              '图片保存成功',
-              [
-                {
-                  text: 'OK'
-                }
-              ],
-              { cancelable: false }
-            )
-          },
-          fail(err) {
-            Alert.alert(
-              'Error',
-              err,
-              [
-                {
-                  text: 'OK'
-                }
-              ],
-              { cancelable: false }
-            )
-          }
-        }
-        saveMedia(opts, 'photo', 'saveToLocalByLongPress')
-      }
-    })
-  }
-  try {
+export function previewImage (obj: Taro.previewImage.Option) {
+  const api = hostClient()?.taro
+  if (api?.previewImage) return api.previewImage(obj)
+  return invoke('previewImage', obj, () => {
+    const { current = 0, urls } = obj
+    if (!Array.isArray(urls) || !urls.length || urls.some(url => typeof url !== 'string' || !url.trim())) {
+      throw new Error('invalid urls')
+    }
+    const index = typeof current === 'number' ? current : urls.indexOf(current)
+    if (!Number.isInteger(index) || index < 0 || index >= urls.length) throw new Error('invalid current')
+    let sibling: RootSiblings | undefined
+    function close () {
+      sibling?.destroy()
+      sibling = undefined
+    }
+    async function saveImage (uri: string) {
+      try {
+        const filePath = /^https?:/i.test(uri) ? (await downloadFile({ url: uri })).tempFilePath : uri
+        await saveImageToPhotosAlbum({ filePath })
+        Alert.alert('图片保存成功')
+      } catch { Alert.alert('图片保存失败') }
+    }
     sibling = new RootSiblings(
-      <LocalModal visible style={styles.mask} onRequestClose={onSwipeDown}>
+      <LocalModal visible style={styles.mask} onRequestClose={close}>
         <ImageViewer
           imageUrls={urls.map((item: string) => {
             return {
-              url: item,
+              url: resolveImage(item),
               props: ''
             }
           })}
-          index={index === -1 ? 0 : index}
-          onCancel={onSuccess}
-          onClick={onSuccess}
-          onSwipeDown={onSuccess}
+          index={index}
+          onCancel={close}
+          onClick={close}
+          onSwipeDown={close}
           onSave={saveImage}
           useNativeDriver={true}
           enableSwipeDown
@@ -118,7 +73,6 @@ export function previewImage(obj: Taro.previewImage.Option): void {
         />
       </LocalModal>
     )
-  } catch (e) {
-    onFail(e)
-  }
+    return {}
+  })
 }

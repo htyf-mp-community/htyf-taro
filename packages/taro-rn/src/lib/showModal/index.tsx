@@ -1,3 +1,4 @@
+import { hostClient } from '../../utils/host'
 import React from 'react'
 import { Text } from 'react-native'
 import RootSiblings from 'react-native-root-siblings'
@@ -5,6 +6,8 @@ import RootSiblings from 'react-native-root-siblings'
 import Dialog from './Dialog'
 
 function showModal (obj: Taro.showModal.Option): Promise<Taro.showModal.SuccessCallbackResult> {
+  const api = hostClient()?.taro
+  if (api?.showModal) return api.showModal(obj)
   const {
     title = '',
     content = '',
@@ -31,7 +34,7 @@ function showModal (obj: Taro.showModal.Option): Promise<Taro.showModal.SuccessC
     }
 
     function onCancel () {
-      const res = { errMsg: 'showModal:cancel', confirm: false, cancel: true }
+      const res = { errMsg: 'showModal:ok', confirm: false, cancel: true }
       sibling && sibling.destroy()
       sibling = undefined
       success?.(res)

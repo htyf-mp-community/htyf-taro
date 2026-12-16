@@ -1,9 +1,11 @@
 import * as fs from 'node:fs'
+import { createRequire } from 'node:module'
 import * as path from 'node:path'
 
 import { isEmptyObject, readPageConfig } from '@tarojs/helper'
 import { camelCase } from 'lodash'
 
+import { workerEntry } from './workers'
 import { AppConfig, TransformEntry } from './types/index'
 import { getConfigContent, getConfigFilePath, parseBase64Image } from './utils'
 
@@ -16,7 +18,7 @@ function getPagesResource (appPath: string, basePath: string, pathPrefix: string
   pages.forEach((item, index) => {
     const pagePath = item.startsWith('/') ? item : `/${item}`
     const screenName = `__taroPage${index}`
-    const importScreen = `import ${screenName} from '.${pathPrefix}${pagePath}'`
+    const importScreen = `const ${screenName} = loadDefault(require('.${pathPrefix}${pagePath}'))`
     importPages.push(importScreen)
     screenPages.push(pagePath)
     const configFile = getConfigFilePath(path.join(basePath, pagePath))
@@ -38,15 +40,15 @@ function getPagesResource (appPath: string, basePath: string, pathPrefix: string
   }
 }
 
-function getPageComponent (pagePath: string, index: number) {
+function getPageComponent (pagePath: string, index: number, tabs: Set<string>) {
   const screen = `__taroPage${index}`
   const screenConfigName = `${screen}Config`
-  return `createPageConfig(${screen},{...${screenConfigName},pagePath:'${pagePath}'})`
+  return `createPageConfig(${screen},{...${screenConfigName},pagePath:'${pagePath}'}${tabs.has(pagePath) ? ',CustomTabBar' : ''})`
 }
 
-function getPageScreen (pagePath: string, index: number) {
+function getPageScreen (pagePath: string, index: number, tabs: Set<string>) {
   const screen = camelCase(pagePath)
-  const screenComponent = getPageComponent(pagePath, index)
+  const screenComponent = getPageComponent(pagePath, index, tabs)
   return `{name:'${screen}',pagePath:'${pagePath}',component:${screenComponent}}`
 }
 
@@ -117,6 +119,23 @@ function getFormatTabBar (appPath: string, projectRoot: string) {
   return tabbar
 }
 
+function getTaroVersion (projectRoot: string): string {
+  try {
+    return createRequire(path.resolve(projectRoot, 'package.json'))('@tarojs/taro/package.json').version
+  } catch {
+    // A standalone build may have only the compiler's Taro packages installed.
+    return require('@tarojs/helper/package.json').version
+  }
+}
+
+function buildWidth (width: TransformEntry['designWidth']) {
+  if (typeof width !== 'function') return JSON.stringify(width)
+  // JSON.stringify drops functions. Preserve self-contained callbacks, including
+  // the object-method shorthand commonly used in config/index.ts.
+  const source = Function.prototype.toString.call(width)
+  return /^designWidth\s*\(/.test(source) ? `({${source}}).designWidth` : `(${source})`
+}
+
 export default function generateEntry ({
   filename,
   projectRoot,
@@ -131,10 +150,6 @@ export default function generateEntry ({
   const basePath = path.join(projectRoot, sourceDir)
   const appPath = path.join(projectRoot, sourceDir, entryName)
 
-  const appConfig = {
-    designWidth,
-    deviceRatio
-  }
   const pathPrefix = filePath.indexOf(sourceDir) > -1 ? '' : `/${sourceDir}`
   const pages = getPagesResource(appPath, basePath, pathPrefix)
   const importPageList = pages.importPages.join(';')
@@ -143,7 +158,11 @@ export default function generateEntry ({
   const appComponentPath = `./${sourceDir}/${entryName}`
 
   const appTabBar = getFormatTabBar(appPath, basePath)
-  const firstPage = getPageComponent(routeList[0], 0)
+  const workers = workerEntry(basePath, getAppConfig(appPath).workers, !!process.env.APP_EXPOSES_OPTIONS)
+  const tabs = new Set<string>()
+  if (appTabBar.custom) {
+    for (const item of appTabBar.list) tabs.add('/' + item.pagePath.replace(/^\//, ''))
+  }
   let code = []
   if (!process.env.APP_EXPOSES_OPTIONS) {
     code.push(`
@@ -154,18 +173,21 @@ export default function generateEntry ({
 
   code.push(`
   import { createReactNativeApp, createPageConfig } from '@htyf-mp/taro-runtime-rn'
-  import Component from '${appComponentPath}'
-  ${importPageList}
   ${`import AppComponentConfig from '${appComponentPath}.config';`}
   ${importPageConfig}
 
-  AppComponentConfig.tabBar = ${JSON.stringify(appTabBar)}
-
-  const buildConfig = ${JSON.stringify(appConfig)}
-  const config = { appConfig: { ...buildConfig, ...AppComponentConfig } }
-  global.__taroAppConfig = config
-  config['pageList'] = [${routeList.map(getPageScreen)}]
-  const Root = () => createReactNativeApp(Component,config,${firstPage})
+  const buildConfig = { designWidth: ${buildWidth(designWidth)}, deviceRatio: ${JSON.stringify(deviceRatio)} }
+  const config = { taroVersion: ${JSON.stringify(getTaroVersion(projectRoot))},
+    appConfig: { ...buildConfig, ...AppComponentConfig, tabBar: ${JSON.stringify(appTabBar)} } }
+  ${workers ? workers + '\n  ' : ''}global.__taroAppConfig = config
+  // Bind even when app code uses only wx or Metro defers its first Taro import.
+  require('@htyf-mp/taro-rn')
+  const loadDefault = mod => mod && mod.default !== undefined ? mod.default : mod
+  const Component = loadDefault(require('${appComponentPath}'))
+  ${tabs.size ? `const CustomTabBar = loadDefault(require('./${sourceDir}/custom-tab-bar/index'))` : ''}
+  ${importPageList}
+  config['pageList'] = [${routeList.map((page, index) => getPageScreen(page, index, tabs))}]
+  const Root = () => createReactNativeApp(Component,config,config.pageList[0].component)
   
   `)
 

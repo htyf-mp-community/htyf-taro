@@ -75,7 +75,12 @@ export class TaroWebpackResolverPlugin {
         const originModulePath = isEntryFile
           ? path.join(this.projectRoot, 'index.js')
           : issuer
-        const aliasModuleName = resolvePathFromAlias(moduleName, this.config)
+        // RN Babel 将 import 转成 require，但 lamejs 的 require 入口是无导出的浏览器 IIFE。
+        // 仅为录音模块定位同一依赖中的 ESM，避免改变应用自己的解析策略。
+        const aliasModuleName = moduleName === '@breezystack/lamejs' &&
+          /\/getRecorderManager\/mp3\.[jt]s$/.test(normalizedIssuer)
+          ? path.join(path.dirname(require.resolve(moduleName, { paths: [path.dirname(issuer)] })), 'lamejs.js')
+          : resolvePathFromAlias(moduleName, this.config, this.projectRoot)
         const resolvedModuleName = resolveExtFile(
           { originModulePath },
           aliasModuleName,

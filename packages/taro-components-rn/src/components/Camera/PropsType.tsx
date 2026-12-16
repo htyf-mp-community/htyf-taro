@@ -5,6 +5,8 @@ import type { FlashMode } from 'expo-camera'
 
 export interface CameraState {
   hasPermission: boolean | null
+  capture: 'picture' | 'video'
+  zoom: number
 }
 // @ts-ignore
 export interface CameraProps extends _CameraProps {

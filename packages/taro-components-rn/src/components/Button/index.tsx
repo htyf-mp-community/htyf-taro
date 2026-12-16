@@ -11,8 +11,8 @@
  * ✔ hoverStayTime
  * ✔ onClick
  * - open-type
- * - lang
- * - bindgetuserinfo
+ * ✔ lang
+ * ✔ bindgetuserinfo
  * - session-from
  * - send-message-title
  * - send-message-path
@@ -20,7 +20,7 @@
  * - show-message-card
  * - bindcontact
  * - bindgetphonenumber
- * - bindchooseavatar
+ * ✔ bindchooseavatar
  * - app-parameter
  * - binderror
  * - bindopensetting
@@ -45,7 +45,11 @@ import {
 import ladingPng from '../../assets/loading.png'
 import loadingWarnPng from '../../assets/loading-warn.png'
 import { extracteTextStyle, noop } from '../../utils'
+import { QueryContext } from '../../query'
+import { dispatchTouch, getWxAppEvent } from '../hooks/useClickable'
+import { OpenTap } from '../hooks/OpenTap'
 import { ButtonProps, ButtonState } from './PropsType'
+import { type AnimationProps, useAnimation } from '../hooks/useAnimation'
 import styles from './styles'
 
 const Loading = (props: { type: ButtonProps['type'], hasSibling: boolean }) => {
@@ -95,6 +99,9 @@ const Loading = (props: { type: ButtonProps['type'], hasSibling: boolean }) => {
   )
 }
 
+const ButtonView = React.forwardRef<View, React.ComponentProps<typeof View> & AnimationProps>((props, ref) =>
+  <View {...useAnimation(props)} ref={ref} />)
+
 class _Button extends React.Component<ButtonProps, ButtonState> {
   static displayName = '_Button'
   static defaultProps = {
@@ -116,14 +123,64 @@ class _Button extends React.Component<ButtonProps, ButtonState> {
     isHover: false
   }
 
+  private readonly client = (globalThis as { __DGZ_GLOBAL_CURRENT_MP_CLIENT__?: {
+    miniProgramUser?: {
+      getUserInfo (lang?: ButtonProps['lang']): Promise<object>
+      chooseAvatar (): Promise<object>
+    }
+    shareMiniProgramButton?: (target: object) => Promise<void>
+    miniProgramPrivacyButton?: (id: string, dispatch: () => void) => Promise<void>
+  } }).__DGZ_GLOBAL_CURRENT_MP_CLIENT__
+  private removed = false
+  static contextType = QueryContext
+  private get queryScope () { return this.context as React.ContextType<typeof QueryContext> }
+  private unregister?: () => void
+  private setNode = (node: View | null) => {
+    const current = this
+    this.unregister?.()
+    if (node) this.unregister = this.queryScope?.register({ node, get props () { return current.props } })
+  }
+
   componentWillUnmount():void {
+    this.removed = true
     clearTimeout(this.pressOutTimer)
     clearTimeout(this.pressInTimer)
   }
 
-  onPress = (): void => {
+  private userAction = (kind: 'chooseAvatar' | 'getUserInfo', event?: GestureResponderEvent) => {
+    const { lang, onGetUserInfo, onChooseAvatar } = this.props
+    const callback = kind === 'chooseAvatar' ? onChooseAvatar : onGetUserInfo
+    const base = getWxAppEvent(event, this.props, kind.toLowerCase())
+    const deliver = (detail: object) => {
+      if (callback && !this.removed) dispatchTouch(callback, { ...base, detail })
+    }
+    const user = this.client?.miniProgramUser
+    if (!user) return deliver({ errMsg: kind + ':fail not supported' })
+    const request = kind === 'chooseAvatar' ? user.chooseAvatar() : user.getUserInfo(lang)
+    void request.then(deliver, error => {
+      const denied = /auth deny|permission|privacy/.test(error?.errMsg ?? error?.message)
+      deliver({ errMsg: kind + (denied ? ':fail auth deny' : ':fail cancel') })
+    })
+  }
+
+  onPress = (event?: GestureResponderEvent): void => {
     const { disabled, onClick = noop } = this.props
-    !disabled && onClick()
+    if (disabled || this.removed) return
+    const { id, openType, onAgreePrivacyAuthorization } = this.props
+    if (openType === 'chooseAvatar' || openType === 'getUserInfo') this.userAction(openType, event)
+    if (openType === 'agreePrivacyAuthorization' || openType === 'getUserInfo|agreePrivacyAuthorization') {
+      const detail = getWxAppEvent(event, this.props, 'agreeprivacyauthorization')
+      void this.client?.miniProgramPrivacyButton?.(id ?? '', () => {
+        if (this.removed) return
+        if (onAgreePrivacyAuthorization) dispatchTouch(onAgreePrivacyAuthorization, detail)
+        if (openType === 'getUserInfo|agreePrivacyAuthorization') this.userAction('getUserInfo', event)
+      })
+    }
+    const tap = getWxAppEvent(event, this.props)
+    if (openType === 'share') {
+      void this.client?.shareMiniProgramButton?.(tap.currentTarget).catch(error => console.error('share failed', error))
+    }
+    dispatchTouch(onClick, tap)
   }
 
   onPressIn = (): void => {
@@ -169,8 +226,8 @@ class _Button extends React.Component<ButtonProps, ButtonState> {
     const {
       style,
       children,
-      size,
-      type,
+      size = 'default',
+      type = 'default',
       plain,
       disabled,
       loading,
@@ -198,16 +255,24 @@ class _Button extends React.Component<ButtonProps, ButtonState> {
     const textHoverStyle = this.state.isHover ? extracteTextStyle(hoverStyle) : {}
 
     return (
-      <TouchableWithoutFeedback
-        onPress={this.onPress}
-        onLongPress={this.onPress}
+      <OpenTap.Consumer>{run => <TouchableWithoutFeedback
+        onPress={event => run(() => this.onPress(event))}
+        onLongPress={this.props.onLongPress && (event => {
+          if (!this.props.disabled && this.props.onLongPress) {
+            dispatchTouch(this.props.onLongPress, getWxAppEvent(event, this.props, 'longpress'))
+          }
+        })}
         onPressIn={this.onPressIn}
         onPressOut={this.onPressOut}
         ref={this.$touchable}
         accessibilityRole="button"
         disabled={disabled}
       >
-        <View
+        <ButtonView
+          id={this.props.id}
+          animation={this.props.animation}
+          onTransitionEnd={this.props.onTransitionEnd}
+          ref={this.setNode}
           style={[
             styles.btn,
             !isDefaultSize && styles.btnMini,
@@ -230,8 +295,8 @@ class _Button extends React.Component<ButtonProps, ButtonState> {
             ) : (
               children
             )}
-        </View>
-      </TouchableWithoutFeedback>
+        </ButtonView>
+      </TouchableWithoutFeedback>}</OpenTap.Consumer>
     )
   }
 }

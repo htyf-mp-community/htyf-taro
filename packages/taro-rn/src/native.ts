@@ -1,0 +1,26 @@
+// Host-safe APIs only. Page, camera, media and navigation state belongs to
+// the individual mini-program bundle, not the app's shared module cache.
+export { createStorageApi } from './lib/storage'
+export { createAppErrors } from '@htyf-mp/taro-runtime-rn/dist/appErrors'
+export { createAppPerformance } from '@htyf-mp/taro-runtime-rn/dist/performance'
+export { getMMKVStorage, getLogStorage, getPermissionStorage } from './utils/mmkvStorage'
+export { invoke } from './utils/result'
+export { getDeviceInfo } from './lib/getDeviceInfo'
+export { getNativeAppBaseInfo as getAppBaseInfo } from './lib/getAppBaseInfo/native'
+export { arrayBufferToBase64 } from './lib/arrayBufferToBase64'
+export { base64ToArrayBuffer } from './lib/base64ToArrayBuffer'
+export { getNativeLocation as getLocation } from './lib/getLocation/native'
+export { getNativeFuzzyLocation as getFuzzyLocation } from './lib/getFuzzyLocation/native'
+export { sendSms } from './lib/sendSms'
+export { openSystemBluetoothSetting } from './lib/openSystemBluetoothSetting'
+export { authorize, getSetting } from './lib/permission'
+export { getScreenBrightness, setScreenBrightness } from './lib/screen'
+export { makePhoneCall } from './lib/makePhoneCall'
+export { vibrateLong, vibrateShort } from './lib/vibrate'
+export { createNativeSession } from './lib/session'
+export { createAnimation } from './lib/createAnimation'
+export { supportsOption } from './utils/capabilities'
+export { getEnv } from './lib/getEnv'
+export {
+  getBatteryInfo, getBatteryInfoSync, getSystemSetting, nextTick, checkIsOpenAccessibility, openAppAuthorizeSetting
+} from './lib/device'

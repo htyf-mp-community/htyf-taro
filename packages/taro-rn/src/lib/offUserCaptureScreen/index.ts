@@ -1,1 +1,1 @@
-export { offUserCaptureScreen } from '../unsupportedApi'
+export { offUserCaptureScreen } from '../../hostApis'

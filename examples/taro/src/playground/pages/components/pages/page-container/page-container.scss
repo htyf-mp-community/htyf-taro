@@ -1,16 +1,61 @@
 @import "../../../../styles/common.scss";
-.btn-center {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-around;
-}
-
 .btn {
   margin-top: 30px;
 }
 
 .container {
   padding: 80px 40px;
-  background-color: rgba(0,0,0, .9);
+  background-color: rgba(0,0,0,.9);
+}
+
+.service-card {
+  padding: 32px;
+  margin-bottom: 28px;
+}
+.service-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  background-color: #e5f0ec;
+  border-radius: 24px;
+  padding: 32px;
+}
+.service-small, .service-large {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #ea6335;
+}
+.service-small {
+  width: 112px;
+  height: 112px;
+  border-radius: 28px;
+  margin-right: 28px;
+}
+.service-large {
+  width: 264px;
+  height: 264px;
+  border-radius: 66px;
+  margin-bottom: 52px;
+}
+.service-symbol, .service-large-symbol {
+  color: #fff;
+  font-weight: bold;
+}
+.service-symbol { font-size: 52px; }
+.service-large-symbol { font-size: 124px; }
+.service-page {
+  padding: 200px 60px 60px;
+}
+.service-title {
+  display: flex;
+  font-size: 36px;
+  font-weight: bold;
+  color: #153834;
+}
+.service-description {
+  display: flex;
+  font-size: 27px;
+  margin-top: 12px;
+  color: #45615d;
 }

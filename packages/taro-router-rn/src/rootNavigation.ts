@@ -2,6 +2,7 @@
 import { CommonActions, NavigationContainerRef, StackActions } from '@react-navigation/native'
 import { camelCase } from 'lodash'
 import * as React from 'react'
+import { containerPush } from './openContainer'
 
 import { getTabBarPages, handleUrl, resolvePageUrl, updateCurrentJumpUrl } from './utils/index'
 import { BaseOption, CallbackResult } from './utils/types'
@@ -26,6 +27,16 @@ interface NavigateRef extends NavigationContainerRef<ReactNavigation.RootParamLi
 let routeEvtChannel
 
 export const navigationRef = React.createRef<NavigateRef>()
+
+// Only user-initiated back actions show the page prompt. The symbol survives
+// React Navigation's action copies without adding fields to route parameters.
+const fromAPI = Symbol('taro navigation')
+function programmatic<T extends { type: string }> (action: T) {
+  return { ...action, [fromAPI]: true }
+}
+export function isUserBack (action: { type: string }) {
+  return !(fromAPI in action) && ['GO_BACK', 'POP', 'POP_TO_TOP', 'POP_TO'].includes(action.type)
+}
 
 export function navigateTo (option: NavigateOption): Promise<CallbackResult> {
   return navigate(option, 'navigateTo')
@@ -53,9 +64,14 @@ export function setPageNotFoundHandler (handler: typeof onPageNotFound) {
   onPageNotFound = handler
 }
 
-export function navigate (option: NavigateOption | NavigateBackOption, method: NavigateMethod): Promise<CallbackResult> {
+export function navigate (
+  option: NavigateOption | NavigateBackOption, method: NavigateMethod,
+  record?: (method: NavigateMethod, path: string, started: number) => void
+): Promise<CallbackResult> {
+  const started = Date.now()
   const { success, complete, fail } = option || {}
   let errMsg = ''
+  let destination: string | undefined
   try {
     const nav = navigationRef.current
     if (!nav || !nav.isReady()) throw new Error('navigation is not ready')
@@ -64,17 +80,22 @@ export function navigate (option: NavigateOption | NavigateBackOption, method: N
       const delta = (option as NavigateBackOption).delta ?? 1
       if (!Number.isInteger(delta) || delta < 1) throw new Error('delta must be a positive integer')
       if (state.index === 0) throw new Error('cannot navigate back at first page.')
-      nav.dispatch(StackActions.pop(Math.min(delta, state.index)))
+      const previous = state.routes[Math.max(0, state.index - delta)]
+      destination = previous?.name === 'tabNav'
+        ? previous.state?.routes[previous.state.index ?? 0]?.name
+        : previous?.name
+      nav.dispatch(programmatic(StackActions.pop(Math.min(delta, state.index))))
     } else {
       const path = (option as NavigateOption)?.url
       if (!path || typeof path !== 'string') throw new Error('url is required')
-      const current: { name: string } | undefined = nav.getCurrentRoute()
+      const current: { name: string, key?: string } | undefined = nav.getCurrentRoute()
       const target = resolvePageUrl(path, current?.name)
       if (!target) {
         onPageNotFound?.({ path, query: handleUrl(path).params })
         throw new Error('page not found: ' + path)
       }
       const { pageName, params } = target
+      destination = pageName
       const tab = getTabBarPages().includes(pageName)
       if (method === 'switchTab' && !tab) throw new Error('target is not a tabBar page')
       if (tab && (method === 'navigateTo' || method === 'redirectTo')) {
@@ -82,11 +103,11 @@ export function navigate (option: NavigateOption | NavigateBackOption, method: N
       }
       updateCurrentJumpUrl(path)
       if (method === 'navigateTo') {
-        nav.dispatch(StackActions.push(pageName, params))
+        nav.dispatch(containerPush(StackActions.push(pageName, params), current?.key))
       } else if (method === 'redirectTo') {
         nav.dispatch(StackActions.replace(pageName, params))
       } else if (method === 'switchTab' && state.routes[0]?.name === 'tabNav') {
-        if (state.index > 0) nav.dispatch(StackActions.popToTop())
+        if (state.index > 0) nav.dispatch(programmatic(StackActions.popToTop()))
         nav.dispatch(CommonActions.navigate('tabNav', { screen: pageName, params }))
       } else {
         const route = tab ? { name: 'tabNav', params: { screen: pageName, params } } : { name: pageName, params }
@@ -97,6 +118,11 @@ export function navigate (option: NavigateOption | NavigateBackOption, method: N
     errMsg = `${method}:fail ${error instanceof Error ? error.message : String(error)}`
   }
 
+  if (!errMsg && record && destination) {
+    const pages = (global as any).__taroAppConfig?.pageList
+    const page = pages?.find((item: { name: string }) => item.name === destination)
+    if (page?.pagePath) record(method, page.pagePath.replace(/^\//, ''), started)
+  }
   return new Promise((resolve, reject) => {
     if (errMsg) {
       fail?.({ errMsg })

@@ -16,12 +16,12 @@ describe('system', () => {
         windowWidth: expect.any(Number),
         windowHeight: expect.any(Number),
         statusBarHeight: expect.any(Number),
-        language: null,
+        language: expect.any(String),
         version: expect.any(String),
         system: expect.any(String),
         platform: expect.any(String),
         fontSizeSetting: expect.any(Number),
-        SDKVersion: null
+        SDKVersion: expect.stringMatching(/^\d+\.\d+\.\d+/)
       }
 
       const res = Taro.getSystemInfoSync()
@@ -44,12 +44,12 @@ describe('system', () => {
         windowWidth: expect.any(Number),
         windowHeight: expect.any(Number),
         statusBarHeight: expect.any(Number),
-        language: null,
+        language: expect.any(String),
         version: expect.any(String),
         system: expect.any(String),
         platform: expect.any(String),
         fontSizeSetting: expect.any(Number),
-        SDKVersion: null
+        SDKVersion: expect.stringMatching(/^\d+\.\d+\.\d+/)
       }
 
       expect.assertions(4)

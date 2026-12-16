@@ -1,5 +1,5 @@
 import { navigationRef } from './rootNavigation'
-import { errorHandler, setTabConfig, successHandler } from './utils/index'
+import { errorHandler, getTabVisible, setTabConfig, successHandler } from './utils/index'
 import { BaseOption, CallbackResult, TaroTabBarConfig } from './utils/types'
 
 const globalAny: any = global
@@ -10,6 +10,14 @@ const INIT_TABBAR_ICON_CONFIG: TaroTabBarConfig = {
   tabItems: {}
 }
 globalAny.__taroTabBarIconConfig = INIT_TABBAR_ICON_CONFIG
+
+// Custom bars live inside each tab screen. Keep inactive instances mounted, too.
+const visibilityListeners = new Set<(visible: boolean) => void>()
+export function watchTabBarVisibility (listener: (visible: boolean) => void) {
+  visibilityListeners.add(listener)
+  listener(getTabVisible() !== false)
+  return () => { visibilityListeners.delete(listener) }
+}
 interface TabBarBadge extends BaseOption {
   index: number
   text?: number | string
@@ -44,38 +52,26 @@ function setTabBarItemConfig (index, obj) {
   globalAny.__taroTabBarIconConfig = tabBarConfig
 }
 
-export function showTabBar (options: TabBarOptions = {}): Promise<CallbackResult> {
+function changeVisibility (visible: boolean, options: TabBarOptions): Promise<CallbackResult> {
   const { fail, success, complete, animation = true } = options
-  let msg
-  setTabConfig('tabBarVisible', true)
-  setTabConfig('needAnimate', animation)
+  const name = visible ? 'showTabBar' : 'hideTabBar'
   try {
-    navigationRef.current?.setOptions({
-      tabBarVisible: true
-    })
+    navigationRef.current?.setOptions({ tabBarVisible: visible })
   } catch (error) {
-    msg = error
-    return errorHandler(fail, complete)({ errMsg: msg })
+    return errorHandler(fail, complete)({ errMsg: name + ':fail ' + String(error) })
   }
-  msg = 'showTabBar:ok'
-  return successHandler(success, complete)({ errMsg: msg })
+  setTabConfig('tabBarVisible', visible)
+  setTabConfig('needAnimate', animation)
+  visibilityListeners.forEach(listener => listener(visible))
+  return successHandler(success, complete)({ errMsg: name + ':ok' })
+}
+
+export function showTabBar (options: TabBarOptions = {}): Promise<CallbackResult> {
+  return changeVisibility(true, options)
 }
 
 export function hideTabBar (options: TabBarOptions = {}): Promise<CallbackResult> {
-  const { fail, success, complete, animation = true } = options
-  let msg
-  setTabConfig('tabBarVisible', false)
-  setTabConfig('needAnimate', animation)
-  try {
-    navigationRef.current?.setOptions({
-      tabBarVisible: false
-    })
-  } catch (error) {
-    msg = error
-    return errorHandler(fail, complete)({ errMsg: msg })
-  }
-  msg = 'hideTabBar:ok'
-  return successHandler(success, complete)({ errMsg: msg })
+  return changeVisibility(false, options)
 }
 
 export function showTabBarRedDot (options: TabBarRedDot): Promise<CallbackResult> {

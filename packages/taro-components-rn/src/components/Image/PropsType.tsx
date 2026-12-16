@@ -1,5 +1,6 @@
 import { ImageProps as _ImageProps } from '@tarojs/components/types/Image'
 import { ImageResizeMode, ImageStyle, StyleProp } from 'react-native'
+import type { AnimationProps } from '../hooks/useAnimation'
 
 export interface ImageState {
   ratio: number
@@ -27,7 +28,8 @@ export type EventLoad = {
   }
 }
 
-export interface ImageProps {
+export interface ImageProps extends AnimationProps {
+  id?: string
   style?: StyleProp<ImageStyle>
   src: string
   mode?:keyof _ImageProps.Mode

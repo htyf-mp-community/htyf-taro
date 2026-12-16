@@ -54,3 +54,5 @@ export function transform ({ src, filename, options }: TransformType) {
 }
 
 export const getAppConfig = _getAppConfig
+export { buildWorkers } from './workers'
+export { getConfigFilePath } from './utils'

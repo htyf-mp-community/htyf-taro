@@ -1,3 +1,4 @@
+import { withHost } from '../../utils/host'
 import { addListener, callbackManager } from '../window'
 
 /**
@@ -10,9 +11,9 @@ import { addListener, callbackManager } from '../window'
  * 监听窗口尺寸变化事件
  * @param {(size: WindowResizeParam) => void} callback 窗口尺寸变化事件的回调函数
  */
-export const onWindowResize = (callback: Taro.onWindowResize.Callback): void => {
+export const onWindowResize = withHost('onWindowResize', (callback: Taro.onWindowResize.Callback): void => {
   callbackManager.add(callback)
   if (callbackManager.count() === 1) {
     addListener()
   }
-}
+})

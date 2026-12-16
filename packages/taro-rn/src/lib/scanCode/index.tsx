@@ -15,7 +15,9 @@ import { BackHandler, Dimensions, Image, NativeEventSubscription, Platform, Stat
 import RootSiblings from 'react-native-root-siblings'
 import { initialWindowMetrics } from 'react-native-safe-area-context'
 
-import { chooseMedia, MEDIA_TYPE } from '../media'
+import { deviceAccess, checkAccess } from '../../utils/deviceAccess'
+import { invoke } from '../../utils/result'
+import { chooseImage } from '../chooseImage'
 import iconClose from './icon_close.png'
 import iconPic from './icon_pic.png'
 
@@ -69,21 +71,9 @@ function safeViewWrapper (element: React.ReactNode) {
   return element
 }
 
-let backHandlerSubscription: NativeEventSubscription | null = null
+let cancelScan: (() => void) | undefined
 
-function hide (view?: RootSiblings) {
-  if (!(view instanceof RootSiblings)) {
-    return
-  }
-  view.destroy()
-  backHandlerSubscription?.remove()
-  backHandlerSubscription = null
-}
-
-const backAction = () => {
-  hide(scannerView)
-  return true
-}
+export function dismissScanner () { cancelScan?.() }
 
 const styles = StyleSheet.create({
   container: {
@@ -130,99 +120,71 @@ const styles = StyleSheet.create({
   }
 })
 
-function handleScanResult (
-  data: string,
-  type: string,
-  callbacks: {
-    success?: Taro.scanCode.Option['success']
-    complete?: Taro.scanCode.Option['complete']
-    resolve: (value: Taro.scanCode.SuccessCallbackResult) => void
-  }
-) {
-  const res = {
-    charSet: 'UTF-8',
-    path: '',
-    rawData: '',
-    errMsg: 'scanCode:ok',
-    result: data,
-    scanType: formatCodeType(type),
-  }
-  callbacks.success?.(res)
-  callbacks.complete?.(res)
-  hide(scannerView)
-  callbacks.resolve(res)
+async function scanFromPhoto (barcodeTypes: BarcodeType[]) {
+  const picked = await chooseImage({ sourceType: ['album'], count: 1 })
+  const imageUrl = picked.tempFilePaths?.[0]
+  if (!imageUrl) throw new Error('cancel')
+  const [code] = await scanFromURLAsync(imageUrl, barcodeTypes)
+  if (!code) throw new Error('no code found')
+  return code
 }
 
-function scanFromPhoto (
-  barcodeTypes: BarcodeType[],
-  callback: (data: string, type: string) => void,
-  errorCallBack: (err: unknown) => void
-) {
-  chooseMedia({
-    sourceType: ['album'],
-    maxDuration: 60,
-    camera: 'back',
-    success: function (res) {
-      const imageUrl = res.tempFilePaths?.[0]
-      if (imageUrl) {
-        // @ts-ignore
-        scanFromURLAsync(imageUrl, barcodeTypes).then((results) => {
-          if (results.length > 0) {
-            callback(results[0].data, results[0].type)
-          }
-        }).catch(errorCallBack)
+type Scan = Omit<Taro.scanCode.SuccessCallbackResult, 'errMsg'>
+
+export function scanCode (option: Taro.scanCode.Option = {}) {
+  return invoke<Scan>('scanCode', option, () => new Promise<Scan>((resolve, reject) => {
+    const { onlyFromCamera, scanType = ['barCode', 'qrCode'] } = option
+    const barcodeTypes = getBarCodeTypes(scanType)
+    if (!barcodeTypes.length) throw new Error('invalid scanType')
+    dismissScanner()
+    const access = deviceAccess()
+    let unsubscribe: (() => void) | undefined
+    let subscription: NativeEventSubscription | undefined
+    let view: RootSiblings | undefined
+    function finish () {
+      if (cancelScan !== cancel) return false
+      cancelScan = undefined
+      scannerView = undefined
+      unsubscribe?.()
+      subscription?.remove()
+      view?.destroy()
+      return true
+    }
+    function fail (cause: unknown) { if (finish()) reject(cause) }
+    function cancel () { fail(new Error('cancel')) }
+    function onBarcodeScanned ({ data, type }: BarcodeScanningResult) {
+      if (finish()) resolve({ charSet: 'UTF-8', path: '', rawData: '', result: data, scanType: formatCodeType(type) })
+    }
+    cancelScan = cancel
+    async function open () {
+      if (access) {
+        await access.request('scope.camera', 'scanCode')
+        if (cancelScan !== cancel) return
+        checkAccess(access, 'scope.camera')
+        unsubscribe = access.subscribe('scope.camera', allowed => {
+          if (!allowed) fail(new Error('auth deny'))
+        })
       }
+      const { status } = await Camera.requestCameraPermissionsAsync()
+      if (cancelScan !== cancel) return
+      if (status !== PermissionStatus.GRANTED) throw new Error('permission denied')
+      view = scannerView = new RootSiblings(
+        <View style={styles.container}>
+          <StatusBar hidden={Platform.OS === 'ios'} />
+          <CameraView facing='back' onBarcodeScanned={onBarcodeScanned}
+            onMountError={error => fail(new Error(error.message))}
+            barcodeScannerSettings={{ barcodeTypes }} style={{ width, height }} />
+          <TouchableOpacity accessibilityLabel='Close' style={styles.closeIcon} onPress={cancel}>
+            {safeViewWrapper(<Image source={iconClose} style={styles.closeImg}/>)}
+          </TouchableOpacity>
+          {!onlyFromCamera && <TouchableOpacity accessibilityLabel='Album' style={styles.albumIcon}
+            onPress={() => { void scanFromPhoto(barcodeTypes).then(onBarcodeScanned, fail) }}>
+            {safeViewWrapper(<Image source={iconPic} style={styles.albumImg}/>)}
+          </TouchableOpacity>}
+        </View>
+      )
+      subscription = BackHandler.addEventListener('hardwareBackPress', () => { cancel(); return true })
     }
-  }, MEDIA_TYPE.Images).catch(errorCallBack)
-}
-
-export async function scanCode (option: Taro.scanCode.Option = {}): Promise<Taro.scanCode.SuccessCallbackResult> {
-  const { success, fail, complete, onlyFromCamera, scanType = ['barCode', 'qrCode'] } = option
-  const { status } = await Camera.requestCameraPermissionsAsync()
-  if (status !== PermissionStatus.GRANTED) {
-    const res = { errMsg: 'Permissions denied!' }
-    fail?.(res)
-    complete?.(res)
-    return Promise.reject(res)
-  }
-  const barcodeTypes = getBarCodeTypes(scanType)
-  return new Promise((resolve, reject) => {
-    const onBarcodeScanned = ({ type, data }: BarcodeScanningResult) => {
-      handleScanResult(data, type, { success, complete, resolve })
-    }
-
-    scannerView = new RootSiblings(
-      (<View style={[styles.container]}>
-        <StatusBar hidden={Platform.OS === 'ios'} />
-        <CameraView
-          facing="back"
-          onBarcodeScanned={onBarcodeScanned}
-          barcodeScannerSettings={{
-            barcodeTypes,
-          }}
-          style={{ width, height }}
-        />
-        <TouchableOpacity accessibilityLabel="Close" style={styles.closeIcon} onPress={() => hide(scannerView)}>
-          {safeViewWrapper(<Image source={iconClose} style={styles.closeImg}/>)}
-        </TouchableOpacity>
-        {!onlyFromCamera && (<TouchableOpacity style={styles.albumIcon} onPress={() => {
-          scanFromPhoto(barcodeTypes, (data, type) => {
-            handleScanResult(data, type, { success, complete, resolve })
-          }, (err) => {
-            const res = {
-              errMsg: 'scanCode fail',
-              err
-            }
-            fail?.(res)
-            complete?.(res)
-            hide(scannerView)
-            reject(res)
-          })
-        }}>
-          {safeViewWrapper(<Image source={iconPic} style={styles.albumImg}/>)}
-        </TouchableOpacity>)}
-      </View>)
-    )
-    backHandlerSubscription = BackHandler.addEventListener('hardwareBackPress', backAction)
-  })
+    void open().catch(fail)
+  }))
 }

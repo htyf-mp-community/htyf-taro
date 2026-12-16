@@ -9,14 +9,20 @@ import si from 'systeminformation'
 
 function readAppInfo(workspaceRoot: string) {
   const { version } = fse.readJsonSync(path.join(workspaceRoot, 'package.json'))
-  const { appid, name, assetsHost, platformZip } = fse.readJsonSync(path.join(workspaceRoot, 'htyf.config.json'))
+  const { appid, name, assetsHost, platformZip, envVersion, extConfig } = fse.readJsonSync(path.join(workspaceRoot, 'htyf.config.json'))
   if (typeof name !== 'string' || !name.trim() || typeof appid !== 'string' || !/^[\w-]+$/.test(appid)) {
     throw new Error('请检查 htyf.config.json 的 name 和 appid（仅字母、数字、下划线、短横线）')
   }
   if (typeof version !== 'string' || !/^\d+(\.\d+)*$/.test(version)) {
     throw new Error('请检查 package.json 的 version，例如 1.0.1')
   }
-  return { name, appid, version, assetsHost, platformZip: platformZip === true }
+  if (envVersion !== undefined && !['develop', 'trial', 'release'].includes(envVersion)) {
+    throw new Error('htyf.config.json 的 envVersion 应为 develop、trial 或 release')
+  }
+  if (extConfig !== undefined && (!extConfig || typeof extConfig !== 'object' || Array.isArray(extConfig))) {
+    throw new Error('htyf.config.json 的 extConfig 应为公开的 JSON 对象')
+  }
+  return { name, appid, version, assetsHost, platformZip: platformZip === true, envVersion, extConfig }
 }
 
 function getAssetsHost(value: string): string {
@@ -37,7 +43,7 @@ function checkFile(directory: string, name: string) {
 // 宿主使用容器名加载 ./App。普通 RN index.bundle 无法替代联邦入口。
 function validateRemote(directory: string, scriptId: string) {
   const filename = `${scriptId}.bundle`
-  checkFile(directory, filename)
+  const entry = checkFile(directory, filename)
   const manifest = fse.readJsonSync(checkFile(directory, 'manifest.json'))
   if (!manifest?.packages || typeof manifest.packages !== 'object' || Array.isArray(manifest.packages)) {
     throw new Error('manifest.json 缺少原生依赖清单 packages')
@@ -50,10 +56,16 @@ function validateRemote(directory: string, scriptId: string) {
   for (const chunk of [...(app.assets?.js?.sync || []), ...(app.assets?.js?.async || [])]) {
     checkFile(directory, chunk)
   }
+  // Federation may omit the nested import() of an async usingComponents entry.
+  const imports = /\.e\(\s*(?:\/\*[^*]*\*+\/\s*)?["'](htyf-lazy-[a-f0-9]{16})["']\s*\)/g
+  const code = fs.readFileSync(entry, 'utf8')
+  for (const [, id] of code.matchAll(imports)) {
+    checkFile(directory, id + '.chunk.bundle')
+  }
 }
 
 export async function mpBuildShell(workspaceRoot: string, mode: 'debug' | 'build', inputPath = path.join(workspaceRoot, 'dist')) {
-  const { name, appid, version, assetsHost, platformZip } = readAppInfo(workspaceRoot)
+  const { name, appid, version, assetsHost, platformZip, envVersion, extConfig } = readAppInfo(workspaceRoot)
   const scriptId = getMiniAppScriptId(appid, version)
   validateRemote(inputPath, scriptId)
 
@@ -70,6 +82,8 @@ export async function mpBuildShell(workspaceRoot: string, mode: 'debug' | 'build
     name,
     appid,
     version,
+    envVersion: debug ? 'develop' : envVersion ?? 'release',
+    ...(extConfig ? { extConfig } : {}),
     appUrlConfig: `${baseUrl}/app.json`,
     // 发布目录可放置双端包，由宿主替换平台名。调试服务只托管本次构建的文件。
     zipUrl: `${baseUrl}/${platformZip && !debug ? 'dist.[PLATFORM].dgz' : 'dist.dgz'}`

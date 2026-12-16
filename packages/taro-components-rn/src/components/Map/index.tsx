@@ -1,7 +1,7 @@
 /**
  * 地图组件【EXPERIMENTAL】
  *
- * 安卓和 iOS 统一用谷歌地图
+ * 依赖宿主配置的原生地图服务
  *
  * @see https://developers.weixin.qq.com/miniprogram/dev/component/map.html
  * @see https://docs.expo.io/versions/v27.0.0/sdk/map-view
@@ -11,17 +11,17 @@
  *
  * ✔ longitude
  * ✔ latitude
- * ✘ scale
+ * ✔ scale
  * ✔ markers (部分支持)
  * ✔ polyline (部分属性支持)
  * ✔ polygons (不支持 zIndex)
  * ✔ circles
- * ✘ includePoints
+ * ✔ includePoints
  * ✔ showLocation
  * ✘ subkey
  * ✘ enable3D
  * ✔ showCompass
- * ✘ enableOverlooking
+ * ✔ enableOverlooking
  * ✔ enableZoom
  * ✔ enableScroll
  * ✔ enableRotate
@@ -43,12 +43,16 @@ import {
 // @ts-ignore // The type definitions for MapView have not been created.
 import MapView, { Callout, Circle, MapEvent, Marker, Polygon, Polyline } from 'react-native-maps'
 
+import { permissionClient } from '../devicePermissions'
+import { QueryContext } from '../../query'
 import { noop } from '../../utils'
 
 const { width, height } = Dimensions.get('window')
 const ASPECT_RATIO = width / height
-const LATITUDE_DELTA = 0.0922
-const LONGITUDE_DELTA = LATITUDE_DELTA * ASPECT_RATIO
+export function regionForScale (latitude: number, longitude: number, scale = 16) {
+  const longitudeDelta = width * 360 / (256 * Math.pow(2, Math.max(5, Math.min(18, scale))))
+  return { latitude, longitude, longitudeDelta, latitudeDelta: longitudeDelta / ASPECT_RATIO }
+}
 
 /**
  * 标记点气泡 callout
@@ -75,7 +79,7 @@ type Marker = {
   longitude: number
   title?: string
   // zIndex?: number;
-  iconPath: string
+  iconPath?: string
   rotate?: number
   alpha?: number
   // width?: number;
@@ -131,6 +135,8 @@ type Coordinate = {
 }
 
 export interface Props {
+  id?: string
+  style?: React.ComponentProps<typeof View>['style']
   longitude: number
   latitude: number
   scale?: number
@@ -165,9 +171,76 @@ export interface Props {
 
 export interface State {
   networkState: string
+  locationAllowed: boolean
 }
 
 class _Map extends React.Component<Props, State> {
+  static contextType = QueryContext
+  private get queryScope () { return this.context as React.ContextType<typeof QueryContext> }
+  private nativeMap = React.createRef<MapView>()
+  private unregister?: () => void
+  private readonly client = permissionClient()
+  private stopLocation?: () => void
+  private revision = 0
+
+  componentDidMount () {
+    this.bindMap()
+    if (this.props.showLocation) this.updateLocation()
+  }
+
+  componentWillUnmount () {
+    ++this.revision
+    this.stopLocation?.()
+    this.unregister?.()
+  }
+
+  private updateLocation () {
+    const access = this.client?.miniProgramPermissions
+    if (!access) return
+    this.stopLocation?.()
+    ++this.revision
+    this.setState({ locationAllowed: false })
+    if (!this.props.showLocation) return
+    this.stopLocation = access.subscribe('scope.userLocation', allowed => {
+      if (allowed) void this.requestLocation()
+      else {
+        ++this.revision
+        this.setState({ locationAllowed: false })
+      }
+    })
+    void this.requestLocation()
+  }
+
+  private async requestLocation () {
+    const revision = ++this.revision
+    try {
+      await this.client?.taro?.authorize?.({ scope: 'scope.userLocation' })
+      if (revision === this.revision && this.client?.miniProgramPermissions?.allowed('scope.userLocation')) {
+        this.setState({ locationAllowed: true })
+      }
+    } catch {
+      // Keep the map usable without revealing the user's location.
+      if (revision === this.revision) this.setState({ locationAllowed: false })
+    }
+  }
+
+  private bindMap () {
+    this.unregister?.()
+    const node = this.nativeMap.current
+    if (node && this.props.id) this.unregister = this.queryScope?.registerMap(this.props.id, node)
+  }
+
+  componentDidUpdate (prev: Props) {
+    const { latitude, longitude, scale, id, includePoints } = this.props
+    if (prev.showLocation !== this.props.showLocation) this.updateLocation()
+    if (prev.id !== id) this.bindMap()
+    if (prev.includePoints !== includePoints && includePoints?.length) {
+      this.nativeMap.current?.fitToCoordinates(includePoints, { animated: true })
+    } else if (prev.latitude !== latitude || prev.longitude !== longitude || prev.scale !== scale) {
+      this.nativeMap.current?.animateToRegion(regionForScale(latitude, longitude, scale), 250)
+    }
+  }
+
   static defaultProps: Props = {
     longitude: 0,
     latitude: 0,
@@ -190,7 +263,8 @@ class _Map extends React.Component<Props, State> {
   }
 
   state: State = {
-    networkState: ''
+    networkState: '',
+    locationAllowed: false
   }
 
   _onRegionChange = (): void => {
@@ -215,7 +289,8 @@ class _Map extends React.Component<Props, State> {
   }
 
   _onMapReady = (): void => {
-    const { onUpdated } = this.props
+    const { onUpdated, includePoints } = this.props
+    if (includePoints?.length) this.nativeMap.current?.fitToCoordinates(includePoints, { animated: false })
     onUpdated && onUpdated()
   }
 
@@ -275,23 +350,13 @@ class _Map extends React.Component<Props, State> {
 
     return (
       <MapView
-        style={{ flex: 1 }}
-        // provider={MapView.PROVIDER_GOOGLE}
-        initialRegion={{
-          latitude,
-          longitude,
-          latitudeDelta: LATITUDE_DELTA,
-          longitudeDelta: LONGITUDE_DELTA
-        }}
-        region={{
-          latitude,
-          longitude,
-          latitudeDelta: LATITUDE_DELTA,
-          longitudeDelta: LONGITUDE_DELTA
-        }}
+        ref={this.nativeMap}
+        style={[{ flex: 1 }, this.props.style]}
+        initialRegion={regionForScale(latitude, longitude, this.props.scale)}
+        pitchEnabled={this.props.enableOverlooking}
         minZoomLevel={5}
         maxZoomLevel={18}
-        showsUserLocation={showLocation}
+        showsUserLocation={showLocation && (!this.client?.miniProgramPermissions || this.state.locationAllowed)}
         showsCompass={showCompass}
         zoomEnabled={enableZoom}
         scrollEnabled={enableScroll}
@@ -310,7 +375,7 @@ class _Map extends React.Component<Props, State> {
               longitude: marker.longitude
             }}
             title={marker.title}
-            image={{ uri: marker.iconPath }}
+            image={marker.iconPath ? { uri: marker.iconPath } : undefined}
             rotation={marker.rotate}
             opacity={marker.alpha}
             anchor={marker.anchor}

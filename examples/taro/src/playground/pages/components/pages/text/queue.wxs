@@ -1,0 +1,25 @@
+var helpers = require('./pad.wxs')
+
+function ticket (number) {
+  return '取件号 ' + helpers.pad(number)
+}
+
+function toggle (event, owner) {
+  var state = event.instance.getState()
+  state.highlight = !state.highlight
+  var code = owner.selectComponent('#ticket-code')
+  if (state.highlight) {
+    code.addClass('ticket-highlight')
+    code.setStyle({ 'font-size': '48rpx' })
+  } else {
+    code.removeClass('ticket-highlight')
+    code.setStyle('font-size: 36rpx')
+  }
+  return false
+}
+
+module.exports = {
+  title: 'WXS 视图脚本',
+  ticket: ticket,
+  toggle: toggle
+}

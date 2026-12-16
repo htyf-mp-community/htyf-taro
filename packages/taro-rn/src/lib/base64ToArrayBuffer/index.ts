@@ -1,6 +1,5 @@
 import { toByteArray } from 'base64-js'
 
 export function base64ToArrayBuffer(base64: string): ArrayBuffer {
-  // @ts-ignore
-  return toByteArray(base64)
+  return new Uint8Array(toByteArray(base64)).buffer
 }

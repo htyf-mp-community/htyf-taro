@@ -1,20 +1,21 @@
-import { StyleProp, ViewStyle } from 'react-native'
+import type { StyleProp, ViewStyle } from 'react-native'
+import type { ClickableEventRet } from '../hooks/PropsType'
 
-export interface PageContainerProps {
+export type EventName = 'onBeforeEnter' | 'onEnter' | 'onAfterEnter' | 'onBeforeLeave' | 'onLeave' | 'onAfterLeave' |
+  'onClickOverlay' | 'onEnterCancelled' | 'onLeaveCancelled' | 'onRequestClose'
+
+export type PageContainerProps = Partial<Record<EventName, (event: ClickableEventRet) => void>> & {
+  id?: string
+  className?: string
+  style?: StyleProp<ViewStyle>
   show?: boolean
   duration?: number
   zIndex?: number
   overlay?: boolean
   position?: 'top' | 'bottom' | 'right' | 'center'
   round?: boolean
-  onRequestClose?: () => void
-  onBeforeEnter?: () => void
-  onEnter?: () => void
-  onAfterEnter?: () => void
-  onBeforeLeave?: () => void
-  onLeave?: () => void
-  onAfterLeave?: () => void
-  overlayStyle?: StyleProp<ViewStyle>
-  customStyle?: StyleProp<ViewStyle>
+  closeOnSlideDown?: boolean
+  overlayStyle?: string | StyleProp<ViewStyle>
+  customStyle?: string | StyleProp<ViewStyle>
   children?: React.ReactNode
 }

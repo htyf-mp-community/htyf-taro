@@ -1,11 +1,4 @@
-import DeviceInfo from 'react-native-device-info'
+import { withHost } from '../../utils/host'
+import { getNativeAppBaseInfo } from './native'
 
-export function getAppBaseInfo(): Taro.getAppBaseInfo.Result {
-  return {
-    SDKVersion: '', // not supportted
-    version: DeviceInfo.getVersion(),
-    language: '', // todo
-    enableDebug: !!__DEV__,
-    theme: 'light' // 当前只支持 light
-  }
-}
+export const getAppBaseInfo = withHost('getAppBaseInfo', getNativeAppBaseInfo)

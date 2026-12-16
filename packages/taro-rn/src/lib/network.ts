@@ -61,9 +61,11 @@ export function offNetworkStatusChange(fnc?: Taro.onNetworkStatusChange.Callback
     _callbacks.delete(fnc)
   } else if (fnc === undefined) {
     _callbacks.clear()
-    _unsubscribe?.()
-    _unsubscribe = null
   } else {
     console.warn('offNetworkStatusChange failed')
+  }
+  if (!_callbacks.size) {
+    _unsubscribe?.()
+    _unsubscribe = null
   }
 }

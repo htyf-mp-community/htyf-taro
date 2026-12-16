@@ -1,0 +1,1 @@
+export { getSystemSetting } from '../device'

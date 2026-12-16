@@ -1,3 +1,6 @@
+import KeyboardAccessory from '../KeyboardAccessory'
+import { useRuntimeFont } from '../../resources'
+import { QueryContext, useQueryNode } from '../../query'
 /**
  * ✔ value
  * ✘ type: Partially.
@@ -39,6 +42,7 @@ import { InputProps } from './PropsType'
 
 const keyboardTypeMap: { [key: string]: string } = {
   text: 'default',
+  nickname: 'default',
   number: 'numeric',
   idcard: 'default',
   digit:
@@ -82,6 +86,11 @@ const _Input = (props: InputProps) => {
   const [_height, setHeight] = React.useState(0)
   const lineCount = React.useRef(0)
   const inputRef = React.useRef<TextInput | null>(null)
+  const queryRef = useQueryNode<TextInput>(props, inputRef)
+  const scope = React.useContext(QueryContext)
+  const inputStyle = useRuntimeFont(style, scope?.fonts)
+  const range = React.useRef<{ start: number, end: number } | undefined>(undefined)
+  React.useLayoutEffect(() => () => scope?.blurInput(range), [scope])
 
   React.useEffect(() => {
     // @ts-ignore
@@ -212,7 +221,13 @@ const _Input = (props: InputProps) => {
   const textAlignVertical = _multiline ? 'top' : 'auto'
   const placeholderTextColor = props.placeholderTextColor || parseStyles(placeholderStyle)?.color
 
+  const accessory = React.Children.toArray(props.children).find(
+    child => React.isValidElement(child) && child.type === KeyboardAccessory
+  )
+  const accessoryId = React.useId()
+  const [focused, setFocused] = React.useState(false)
   const inputProps = omit(props, [
+    'children',
     'style',
     'value',
     'type',
@@ -237,10 +252,11 @@ const _Input = (props: InputProps) => {
     'placeholderTextColor',
   ])
 
-  return (
+  const input = (
     <TextInput
       {...inputProps}
-      ref={inputRef}
+      {...(type === 'nickname' && Platform.OS === 'ios' && !password && { autoComplete: 'nickname' as const })}
+      ref={queryRef}
       defaultValue={defaultValue}
       keyboardType={keyboardType}
       secureTextEntry={!!password}
@@ -254,8 +270,24 @@ const _Input = (props: InputProps) => {
       selection={selection}
       onChangeText={onChangeText}
       value={returnValue}
-      onFocus={onFocus}
-      onBlur={onBlur}
+      inputAccessoryViewID={accessory && Platform.OS === 'ios' ? accessoryId : undefined}
+      onSelectionChange={event => {
+        range.current = event.nativeEvent.selection
+        scope?.selectInput(range, range.current)
+        props.onSelectionChange?.(event)
+      }}
+      onFocus={() => {
+        const end = String(tmpValue.current ?? defaultValue ?? '').length
+        scope?.focusInput(range, range.current ?? selection ?? { start: end, end })
+        if (accessory) setFocused(true)
+        onFocus()
+      }}
+      onBlur={() => {
+        scope?.blurInput(range)
+        range.current = undefined
+        if (accessory) setFocused(false)
+        onBlur()
+      }}
       onKeyPress={onKeyPress}
       onSubmitEditing={onSubmitEditing}
       multiline={!!_multiline}
@@ -267,12 +299,15 @@ const _Input = (props: InputProps) => {
         {
           padding: 0
         },
-        style,
+        inputStyle,
         // @ts-ignore
         _multiline && _autoHeight && { height: Math.max(style?.minHeight || 35, _height) }
       ]}
     />
   )
+  return React.isValidElement<React.ComponentProps<typeof KeyboardAccessory>>(accessory)
+    ? <>{input}{React.cloneElement(accessory, { nativeID: accessoryId, focused })}</>
+    : input
 }
 
 _Input.displayName = '_Input'

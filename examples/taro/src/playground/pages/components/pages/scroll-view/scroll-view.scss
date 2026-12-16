@@ -1,4 +1,40 @@
 @import "../../../../styles/common.scss";
+.nested-control {
+  align-items: center;
+  background-color: #def3ed;
+  padding: 28px;
+  margin-bottom: 16px;
+}
+.nested-banner {
+  padding: 54px 40px;
+  background-color: #114d50;
+}
+.nested-title {
+  font-size: 44px;
+  color: #ffffff;
+  font-weight: 700;
+}
+.nested-desc {
+  margin-top: 16px;
+  font-size: 26px;
+  color: #afebe0;
+}
+.nested-tabs {
+  flex-direction: row;
+}
+.nested-tab {
+  flex: 1;
+  align-items: center;
+  padding: 28px;
+}
+.nested-active {
+  background-color: #def3ed;
+}
+.nested-row {
+  padding: 32px 40px;
+  border-bottom-width: 1px;
+  border-bottom-color: #e7eff0;
+}
 .example-body__scroll-view {
   // background-color: red;
   &--H {

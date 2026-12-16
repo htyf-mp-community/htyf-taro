@@ -11,7 +11,7 @@
  * ✔ lowerThreshold(lower-threshold)
  * ✔ scrollTop(scroll-top)
  * ✔ scrollLeft(scroll-left)
- * ✘ scroll-into-view
+ * ✔ scrollIntoView (scroll-into-view)
  * ✔ scrollWithAnimation(scroll-with-animation)
  * ✔ enableBackToTop(enable-back-to-top)
  * ✔ onScrollToUpper(bindscrolltoupper)
@@ -22,15 +22,23 @@
 import * as React from 'react'
 import {
   FlatList,
+  GestureResponderEvent,
   LayoutChangeEvent,
   NativeScrollEvent,
   NativeSyntheticEvent,
+  Platform,
   ScrollView,
   StyleSheet,
   ViewStyle
 } from 'react-native'
 
-import { noop, omit } from '../../utils'
+import { createScrollPosition, ScrollPosition } from '../scrollPosition'
+import { SheetScroll } from '../DraggableSheet/context'
+import { NestedBody, NestedList, NestedRoot } from './NestedScroll'
+import type { NestedMotion, ScrollPort } from './nestedMotion'
+import { QueryContext, measure } from '../../query'
+import { omit } from '../../utils'
+import { scrollEvents } from './scrollEvents'
 import { ScrollMetrics, ScrollViewProps, ScrollViewState } from './PropsType'
 
 // const SCROLLVIEW_CONT_STYLE = [
@@ -73,9 +81,25 @@ class _ScrollView extends React.Component<ScrollViewProps<any>, ScrollViewState>
     visibleLength: 0
   }
 
+  private position = createScrollPosition()
+  private events = scrollEvents(() => this.props, (name, event) => this.queryScope?.invokePageMethod(name, event))
+  private nestedPort: ScrollPort = {
+    drag: this.events.drag,
+    top: () => this._scrollMetrics.offsetY,
+    limit: () => {
+      const { visibleLength, contentLength } = this._scrollMetrics
+      return this.props.scrollY === false || this.props.scrollEnabled === false || !visibleLength
+        ? 0 : Math.max(0, contentLength - visibleLength)
+    },
+    move: top => this.scrollNative(0, top, false)
+  }
+  private draggingFromTop = false
+  private syncSheetScroll () {
+    if (Platform.OS !== 'android' || this.props.associativeContainer !== 'draggable-sheet' || this.draggingFromTop) return
+    const sheetScrolled = this._scrollMetrics.offsetY > 0
+    if (sheetScrolled !== !!this.state.sheetScrolled) this.setState({ sheetScrolled })
+  }
   $scrollView = React.createRef<any>()
-  _hasDataChangedSinceEndReached: boolean
-  _sentEndForContentLength = 0
   _scrollEventThrottle = 50
   _hasCallScrollToUpperInRange = true
   _hasCallScrollToLowerInRange = false
@@ -94,8 +118,8 @@ class _ScrollView extends React.Component<ScrollViewProps<any>, ScrollViewState>
     const { offset } = this._scrollMetrics
     if (onScrollToUpper && offset <= upperThreshold) {
       if (!this._hasCallScrollToUpperInRange) {
-        onScrollToUpper({ distanceFromTop: offset })
         this._hasCallScrollToUpperInRange = true
+        this.events.edge(true, offset)
       }
     } else {
       this._hasCallScrollToUpperInRange = false
@@ -106,16 +130,10 @@ class _ScrollView extends React.Component<ScrollViewProps<any>, ScrollViewState>
     const { onScrollToLower, lowerThreshold } = this.props
     const { contentLength, visibleLength, offset } = this._scrollMetrics
     const distanceFromEnd = contentLength - visibleLength - offset
-    // _hasDataChangedSinceEndReached的用处是???
-    // if (onScrollToLower &&
-    //     distanceFromEnd < lowerThreshold &&
-    //     (this._hasDataChangedSinceEndReached || contentLength !== this._sentEndForContentLength)) {
-    if (onScrollToLower && distanceFromEnd < lowerThreshold) {
+    if (onScrollToLower && distanceFromEnd <= lowerThreshold) {
       if (!this._hasCallScrollToLowerInRange) {
-        this._hasDataChangedSinceEndReached = false
         this._hasCallScrollToLowerInRange = true
-        this._sentEndForContentLength = this._scrollMetrics.contentLength
-        onScrollToLower({ distanceFromEnd })
+        this.events.edge(false, distanceFromEnd)
       }
     } else {
       this._hasCallScrollToLowerInRange = false
@@ -133,42 +151,39 @@ class _ScrollView extends React.Component<ScrollViewProps<any>, ScrollViewState>
     if (velocity) {
       this._scrollMetrics.velocity = this._selectOffset(velocity)
     }
+    this.events.drag(false, this._scrollMetrics.velocity)
   }
 
   _onMomentumScrollEnd = (): void => {
     this._scrollMetrics.velocity = 0
+    // On iOS every non-animated scrollTo can issue a native momentum end.
+    // Nested drags drive scrollTo each frame, so settle after the last update.
+    if (!this.nestedPort.motion) this.events.finish()
   }
 
   _onLayout = (e: LayoutChangeEvent): void => {
     this._scrollMetrics.visibleLength = this._selectLength(e.nativeEvent.layout)
+    this.position.update(this._scrollMetrics.offsetY, e.nativeEvent.layout.height)
     // this._maybeCallOnStartReached()
     // this._maybeCallOnEndReached()
   }
 
   _onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>): void => {
-    const { onScroll = noop } = this.props
     const scrollLeft: number = e.nativeEvent.contentOffset.x
     const scrollTop: number = e.nativeEvent.contentOffset.y
+    this.position.update(scrollTop, e.nativeEvent.layoutMeasurement.height)
     const scrollHeight: number = e.nativeEvent.contentSize.height
     const scrollWidth: number = e.nativeEvent.contentSize.width
-    onScroll({
-      detail: {
-        scrollLeft,
-        scrollTop,
-        scrollHeight,
-        scrollWidth,
-        deltaX: scrollLeft - this._scrollMetrics.offsetX,
-        deltaY: scrollTop - this._scrollMetrics.offsetY
-      }
-    })
+    const deltaX = scrollLeft - this._scrollMetrics.offsetX
+    const deltaY = scrollTop - this._scrollMetrics.offsetY
 
-    const timestamp: number = e.timeStamp
+    const timestamp = e.timeStamp ?? Date.now()
     const visibleLength: number = this._selectLength(e.nativeEvent.layoutMeasurement)
     const contentLength: number = this._selectLength(e.nativeEvent.contentSize)
     const offset: number = this._selectOffset(e.nativeEvent.contentOffset)
     const dt: number = Math.max(1, timestamp - this._scrollMetrics.timestamp)
     const dOffset: number = offset - this._scrollMetrics.offset
-    const velocity: number = dOffset / dt
+    const velocity = e.nativeEvent.velocity ? this._selectOffset(e.nativeEvent.velocity) : dOffset / dt
     this._scrollMetrics = {
       contentLength,
       dt,
@@ -180,23 +195,60 @@ class _ScrollView extends React.Component<ScrollViewProps<any>, ScrollViewState>
       velocity,
       visibleLength
     }
+    this.queryScope?.changed()
+    this.syncSheetScroll()
+    if (this.nestedPort.motion && !deltaX && !deltaY) return
+    this.events.update({ scrollLeft, scrollTop, scrollHeight, scrollWidth, deltaX, deltaY }, velocity)
     this._maybeCallOnStartReached()
     this._maybeCallOnEndReached()
   }
 
-  scrollToOffset = (x = 0, y = 0): void => {
+  scrollToOffset = (x = 0, y = 0, animated = !!this.props.scrollWithAnimation): void => {
+    this.nestedPort.motion?.detach(this.nestedPort)
+    this.scrollNative(x, y, animated)
+  }
+
+  private scrollNative (x: number, y: number, animated: boolean) {
     const { scrollX, data, renderItem } = this.props
     const node = this.$scrollView.current
     if (node) {
       if (data && renderItem) {
-        (node as FlatList<any>).scrollToOffset({ offset: scrollX ? x : y, animated: !!this.props.scrollWithAnimation })
+        (node as FlatList<any>).scrollToOffset({ offset: scrollX ? x : y, animated })
       } else {
-        (node as ScrollView).scrollTo({ x, y, animated: !!this.props.scrollWithAnimation })
+        (node as ScrollView).scrollTo({ x, y, animated })
       }
     }
   }
 
+  static contextType = QueryContext
+  private get queryScope () { return this.context as React.ContextType<typeof QueryContext> }
+  private unregister?: () => void
+  private scrollVersion = 0
+  private async reveal (id: string) {
+    const version = ++this.scrollVersion
+    const node = this.$scrollView.current
+    const view = node?.getNativeScrollRef?.() ?? node
+    const target = this.queryScope?.find('#' + id, view)[0]
+    if (!target || !view) return
+    const [child, parent] = await Promise.all([measure(target.node), measure(view)])
+    if (!child || !parent || version !== this.scrollVersion || this.props.scrollIntoView !== id) return
+    const { offsetX, offsetY } = this._scrollMetrics
+    this.scrollToOffset(this.props.scrollX ? offsetX + child.left - parent.left : 0,
+      this.props.scrollX ? 0 : offsetY + child.top - parent.top)
+  }
+
   componentDidMount(): void {
+    const node = this.$scrollView.current
+    const current = this
+    if (node) this.unregister = this.queryScope?.register({
+      node: node.getNativeScrollRef?.() ?? node,
+      get props () { return current.props },
+      scroll: () => ({ scrollTop: this._scrollMetrics.offsetY, scrollLeft: this._scrollMetrics.offsetX })
+    })
+    if (this.props.scrollIntoView) {
+      this._initialScrollIndexTimeout = setTimeout(() => { void this.reveal(this.props.scrollIntoView ?? '') }, 0)
+      return
+    }
     if (this.state.snapScrollTop || this.state.snapScrollLeft) {
       this._initialScrollIndexTimeout = setTimeout(() => {
         this.scrollToOffset(this.state.snapScrollLeft, this.state.snapScrollTop)
@@ -205,6 +257,9 @@ class _ScrollView extends React.Component<ScrollViewProps<any>, ScrollViewState>
   }
 
   getSnapshotBeforeUpdate(prevProps: ScrollViewProps<any>, prevState: ScrollViewState): boolean {
+    // A parent may re-render in onScroll. Reapplying a constant scrollTop here
+    // would reset the current drag and cancel momentum on every native event.
+    if (this.nestedPort.motion) return prevProps.scrollTop !== this.props.scrollTop
     if (prevProps.scrollTop !== undefined) {
       return (
         this._scrollMetrics.offsetY !== this.state.snapScrollTop ||
@@ -217,12 +272,17 @@ class _ScrollView extends React.Component<ScrollViewProps<any>, ScrollViewState>
   }
 
   componentDidUpdate(_prevProps: ScrollViewProps<any>, _prevState: ScrollViewState, snapshot: boolean): void {
-    if (snapshot) {
+    if (this.props.scrollIntoView && this.props.scrollIntoView !== _prevProps.scrollIntoView) {
+      void this.reveal(this.props.scrollIntoView)
+    } else if (snapshot) {
       this.scrollToOffset(this.state.snapScrollLeft, this.state.snapScrollTop)
     }
   }
 
   componentWillUnmount(): void {
+    this.events.clear()
+    this.unregister?.()
+    this.scrollVersion++
     this._initialScrollIndexTimeout && clearTimeout(this._initialScrollIndexTimeout)
   }
 
@@ -237,7 +297,16 @@ class _ScrollView extends React.Component<ScrollViewProps<any>, ScrollViewState>
       flattenStyle.justifyContent && (_contentContainerStyle.justifyContent = flattenStyle.justifyContent)
     }
 
+    const { enhanced, showScrollbar, fastDeceleration, onScroll, onScrollStart, onScrollEnd,
+      onScrollStartWorklet, onScrollUpdateWorklet, onScrollEndWorklet } = this.props
+    const listen = enhanced || onScroll || onScrollStart || onScrollEnd ||
+      onScrollStartWorklet || onScrollUpdateWorklet || onScrollEndWorklet
     const scrollElementProps = {
+      ...(listen && { onScrollBeginDrag: () => this.events.drag(true) }),
+      ...(enhanced && fastDeceleration && { decelerationRate: 'fast' as const }),
+      ...(enhanced && showScrollbar !== undefined && {
+        showsHorizontalScrollIndicator: showScrollbar, showsVerticalScrollIndicator: showScrollbar
+      }),
       horizontal: scrollX,
       onContentSizeChange: this._onContentSizeChange,
       onLayout: this._onLayout,
@@ -252,8 +321,24 @@ class _ScrollView extends React.Component<ScrollViewProps<any>, ScrollViewState>
         // props
         'style',
         'scrollX',
+        'scrollY',
+        'type',
+        'minDragDistance',
+        'enhanced',
+        'fastDeceleration',
+        'showScrollbar',
+        'onScrollStart',
+        'onScrollEnd',
+        'onScrollStartWorklet',
+        'onScrollUpdateWorklet',
+        'onScrollEndWorklet',
+        'onDragStart',
+        'onDragging',
+        'onDragEnd',
+        'associativeContainer',
         'upperThreshold',
         'lowerThreshold',
+        'scrollIntoView',
         'scrollTop',
         'scrollLeft',
         'scrollWithAnimation',
@@ -279,17 +364,73 @@ class _ScrollView extends React.Component<ScrollViewProps<any>, ScrollViewState>
       ref: this.$scrollView
     }
 
-    // eslint-disable-next-line multiline-ternary
-    return data && renderItem ? (
-      <FlatList
-        {...scrollElementProps}
-        data={data}
-        renderItem={renderItem}
-        keyExtractor={(_item, index) => index + ''}
-      />
-    ) : (
-      <ScrollView {...scrollElementProps}>{children}</ScrollView>
-    )
+    const renderScroll = (sheet: React.ContextType<typeof SheetScroll>, motion?: NestedMotion | null, content = children,
+      independent?: NestedMotion) => {
+      const enabled = this.props.scrollY !== false && this.props.scrollEnabled !== false
+      // Android intercepts a downward drag even when the list has nowhere to go.
+      // Let the panel route the first drag at zero, then restore native scrolling.
+      const atTop = Platform.OS === 'android' && !this.state.sheetScrolled
+      const shared = motion ? {
+        ...scrollElementProps,
+        style: this.props.type === 'nested' ? { flex: 1 } : wrapperStyle,
+        scrollEnabled: false,
+        bounces: false,
+        scrollEventThrottle: 16,
+        onTouchStart: (event: GestureResponderEvent) => {
+          if (this.props.type !== 'nested') motion.touch(this.nestedPort)
+          this.props.onTouchStart?.(event)
+        }
+      } : sheet ? {
+        ...scrollElementProps,
+        bounces: false,
+        scrollEventThrottle: 16,
+        scrollEnabled: sheet.expanded && enabled && !atTop,
+        onTouchStart: (event: GestureResponderEvent) => {
+          sheet.begin({
+            top: () => this._scrollMetrics.offsetY,
+            dragFromTop: atTop && enabled ? distance => {
+              this.draggingFromTop = true
+              this.events.drag(true)
+              this.scrollToOffset(0, distance, false)
+            } : undefined,
+            endDrag: () => {
+              this.draggingFromTop = false
+              this.events.drag(false, this._scrollMetrics.velocity)
+              this.syncSheetScroll()
+            }
+          })
+          this.props.onTouchStart?.(event)
+        }
+      } : independent ? {
+        ...scrollElementProps,
+        onTouchStart: (event: GestureResponderEvent) => {
+          independent.touch(this.nestedPort, false)
+          this.props.onTouchStart?.(event)
+        }
+      } : scrollElementProps
+      return data && renderItem ? (
+        <FlatList {...shared} data={data} renderItem={renderItem} keyExtractor={(_item, index) => index + ''} />
+      ) : (
+        <ScrollPosition.Provider value={this.position}>
+          <ScrollView {...shared}>{content}</ScrollView>
+        </ScrollPosition.Provider>
+      )
+    }
+    if (this.props.type === 'nested' && !scrollX && !(data && renderItem)) {
+      return <NestedRoot port={this.nestedPort} style={wrapperStyle} minDragDistance={this.props.minDragDistance} content={children}>
+        {(motion, slots) => renderScroll(null, motion, slots)}
+      </NestedRoot>
+    }
+    if (this.props.associativeContainer === 'nested-scroll-view' && !scrollX) {
+      return <NestedList port={this.nestedPort}>{motion => renderScroll(null, motion)}</NestedList>
+    }
+    if (this.props.associativeContainer === 'draggable-sheet' && !scrollX) {
+      return <SheetScroll.Consumer>{renderScroll}</SheetScroll.Consumer>
+    }
+    if (scrollX) return renderScroll(null)
+    return <NestedBody.Consumer>{parent => parent
+      ? <NestedBody.Provider value={null}>{renderScroll(null, null, children, parent)}</NestedBody.Provider>
+      : renderScroll(null)}</NestedBody.Consumer>
   }
 }
 

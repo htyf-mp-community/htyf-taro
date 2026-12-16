@@ -1,1 +1,1 @@
-export { getFileSystemManager } from '../unsupportedApi'
+export { getFileSystemManager } from '../file'

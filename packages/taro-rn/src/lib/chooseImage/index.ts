@@ -1,5 +1,4 @@
-import { chooseMedia, MEDIA_TYPE } from '../media'
+import { withHost } from '../../utils/host'
+import { picker } from '../media'
 
-export function chooseImage(opts: Taro.chooseImage.Option): Promise<any> {
-  return chooseMedia(opts, MEDIA_TYPE.Images)
-}
+export const chooseImage = withHost('chooseImage', picker.chooseImage)

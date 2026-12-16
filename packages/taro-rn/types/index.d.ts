@@ -5,5 +5,6 @@
  */
 
 /// <reference types='@tarojs/taro' />
+/// <reference path='./overlay.d.ts' />
 
 export = Taro

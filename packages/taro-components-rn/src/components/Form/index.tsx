@@ -1,120 +1,77 @@
-/**
- * ✘ report-submit
- * ✔ onSubmit(bindsubmit): no FormId info.
- * ✘ onReset(bindreset)
- */
-
 import * as React from 'react'
-import {
-  View
-} from 'react-native'
+import { View } from 'react-native'
 
-import { noop } from '../../utils'
 import { FormProps, FormValues } from './PropsType'
 
-function isFormTypeElement(typeName: string): boolean {
-  return [
-    '_Input',
-    '_Textarea',
-    '_CheckboxGroup',
-    '_RadioGroup',
-    '_Switch',
-    '_Slider',
-    '_Picker'
-  ].indexOf(typeName) >= 0
-}
+const fields = new Set(['_Input', '_Textarea', '_CheckboxGroup', '_RadioGroup', '_Switch', '_Slider', '_Picker'])
 
-class _Form extends React.Component<FormProps> {
-  formValues: FormValues = {}
+class _Form extends React.Component<FormProps, { revision: number }> {
+  static displayName = '_Form'
+  state = { revision: 0 }
+  private values: FormValues = Object.create(null)
 
-  bindValueChangeEvent = (child: React.ReactElement): React.ReactNode => {
-    // onChange: _CheckboxGroup _RadioGroup _Switch _Slider _Picker
-    // onBlur: _Input _Textarea
-    // @ts-ignore
-    const childTypeName = child.type && child.type.displayName
-    // @ts-ignore
-    const childPropsName = child.props.name
-    const valueChangeCbName = childTypeName === '_Input' || childTypeName === '_Textarea' ? 'onBlur' : 'onChange'
-    // @ts-ignore
-    const tmpProps = { ...child.props }
-    // Initial value
-    if (['_Input', '_Textarea', '_Slider', '_Picker'].indexOf(childTypeName) >= 0) {
-      // @ts-ignore
-      if (child.props.value !== undefined) {
-        // @ts-ignore
-        this.formValues[childPropsName] = child.props.value
-      }
-    } else if (childTypeName === '_Switch') {
-      // @ts-ignore
-      if (child.props.checked !== undefined) {
-        // @ts-ignore
-        this.formValues[childPropsName] = !!child.props.checked
-      }
-    } else {
-      tmpProps._onGroupDataInitial = (value: any) => {
-        this.formValues[childPropsName] = value
-      }
+  private bindField (child: React.ReactElement<any>, type: string) {
+    const props = child.props
+    const name: string = props.name
+    const text = type === '_Input' || type === '_Textarea'
+    const initial = type === '_Switch' ? props.checked : props.value
+    if (initial !== undefined) this.values[name] = initial
+    else if (!(name in this.values)) {
+      this.values[name] = props.defaultValue ?? (text ? '' : type === '_Switch' ? false
+        : type === '_CheckboxGroup' ? [] : type === '_RadioGroup' ? '' : 0)
     }
-    // eslint-disable-next-line @typescript-eslint/no-this-alias
-    const self = this
-    tmpProps[valueChangeCbName] = function (event: any) {
-      // @ts-ignore
-      const valueChangeCb = child.props[valueChangeCbName] || noop
-      self.formValues[childPropsName] = event.detail.value
-      // eslint-disable-next-line prefer-rest-params
-      valueChangeCb(...arguments)
+    const update = (handler?: (event: any) => unknown) => (event: any) => {
+      this.values[name] = event.detail.value
+      const result = handler?.(event)
+      if (text && typeof result === 'string') this.values[name] = result
+      return result
     }
-    // @ts-ignore
-    return React.cloneElement(child, tmpProps, child.props.children)
+    const bindings = text
+      ? { onInput: update(props.onInput ?? props.onChange), onBlur: update(props.onBlur) }
+      : { onChange: update(props.onChange) }
+    // Remount only the field on reset so uncontrolled native inputs lose edited text.
+    return React.cloneElement(child, {
+      key: JSON.stringify([child.key, name, this.state.revision]),
+      ...bindings,
+      ...((type === '_CheckboxGroup' || type === '_RadioGroup') && {
+        _onGroupDataInitial: (value: unknown) => { this.values[name] = value }
+      })
+    })
   }
 
-  deppDiveIntoChildren = (children: React.ReactNode): React.ReactNode => {
-    const result = React.Children.toArray(children).map((child: any) => {
-      const childTypeName = child.type && child.type.displayName
-      if (!child.type) return child
-      if (childTypeName === '_Button' && ['submit', 'reset'].indexOf(child.props.formType) >= 0) {
-        const onClick = child.props.onClick || noop
+  private bind (children: React.ReactNode, names: Set<string>): React.ReactNode {
+    return React.Children.map(children, (child: any) => {
+      const type = child?.type?.displayName
+      if (!child?.type || type === '_Form') return child
+      const { formType, onClick, name } = child.props
+      if (type === '_Button' && (formType === 'submit' || formType === 'reset')) {
         return React.cloneElement(child, {
-          ...child.props,
-          onClick: () => {
-            const formType: 'submit' | 'reset' = child.props.formType
-            this[formType]()
-            onClick()
+          onClick: (event: unknown) => {
+            if (formType === 'reset') {
+              this.values = Object.create(null)
+              this.setState(({ revision }) => ({ revision: revision + 1 }))
+              this.props.onReset?.()
+            } else {
+              this.props.onSubmit?.({ detail: { value: { ...this.values } } })
+            }
+            onClick?.(event)
           }
         })
       }
-      return isFormTypeElement(childTypeName) && child.props.name
-        ? this.bindValueChangeEvent(child)
-        : React.cloneElement(child, { ...child.props }, this.deppDiveIntoChildren(child.props.children))
-    })
-    return result.length ? result : null
-  }
-
-  submit = (): void => {
-    const { onSubmit = noop } = this.props
-    onSubmit({
-      detail: {
-        value: this.formValues
+      if (fields.has(type) && name) {
+        names.add(name)
+        return this.bindField(child, type)
       }
+      if (!child.props.children || typeof child.props.children === 'function') return child
+      return React.cloneElement(child, {}, this.bind(child.props.children, names))
     })
   }
 
-  reset = (): void => {
-    const { onReset = noop } = this.props
-    onReset()
-  }
-
-  render(): React.ReactNode {
-    const {
-      children,
-      style,
-    } = this.props
-
-    return (
-      <View style={style}>
-        {this.deppDiveIntoChildren(children)}
-      </View>
-    )
+  render () {
+    const names = new Set<string>()
+    const children = this.bind(this.props.children, names)
+    for (const name of Object.keys(this.values)) if (!names.has(name)) delete this.values[name]
+    return <View style={this.props.style}>{children}</View>
   }
 }
 

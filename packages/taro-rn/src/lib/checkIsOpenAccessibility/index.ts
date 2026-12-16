@@ -1,0 +1,1 @@
+export { checkIsOpenAccessibility } from '../device'

@@ -1,4 +1,20 @@
 @import "../../../../styles/common.scss";
+.ticket-panel {
+  padding: 30px;
+  border-radius: 24px;
+  background-color: #e7f3ee;
+}
+.ticket-number {
+  color: #184237;
+  font-size: 36px;
+  font-weight: bold;
+}
+.ticket-highlight { color: #b34019; }
+.ticket-help {
+  margin-top: 12px;
+  font-size: 26px;
+  color: #416557;
+}
 .example-body {
   &__text {
     font-size: 36px;

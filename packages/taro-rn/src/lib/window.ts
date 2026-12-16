@@ -8,6 +8,7 @@ export const callbackManager = createCallbackManager()
 
 export const resizeListener = ({ window }: { window: ScaledSize }) => {
   callbackManager.trigger({
+    size: { windowWidth: window.width, windowHeight: window.height },
     windowWidth: window.width,
     windowHeight: window.height
   })

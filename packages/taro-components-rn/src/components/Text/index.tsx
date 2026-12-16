@@ -1,3 +1,5 @@
+import { useRuntimeFont } from '../../resources'
+import { QueryContext, useQueryNode } from '../../query'
 /**
  * ✔ selectable
  * ✘ space
@@ -10,19 +12,19 @@ import {
 } from 'react-native'
 
 import { TextProps } from './PropsType'
+import { useAnimation } from '../hooks/useAnimation'
+import { OpenTap } from '../hooks/OpenTap'
 
-const _Text: React.FC<TextProps> = ({
-  style,
-  children,
-  selectable,
-  onClick,
-  ...otherProps
-}) => {
+const _Text: React.FC<TextProps> = (props) => {
+  const { style, children, selectable, onClick, ...otherProps } = useAnimation(props)
+  const textStyle = useRuntimeFont(style, React.useContext(QueryContext)?.fonts)
+  const run = React.useContext(OpenTap)
+  const queryRef = useQueryNode<Text>({ ...otherProps, style })
   return (
-    <Text
+    <Text ref={queryRef}
       selectable={!!selectable}
-      style={style}
-      onPress={onClick}
+      style={textStyle}
+      onPress={onClick && (event => run(() => onClick(event)))}
       {...otherProps}
     >
       {children}

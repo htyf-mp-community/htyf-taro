@@ -54,7 +54,7 @@ describe('websocket', () => {
       complete,
       fail
     }).catch(err => {
-      const expectErrMsg = '同时最多发起 2 个 socket 请求，更多请参考文档。'
+      const expectErrMsg = 'connectSocket:fail 同时最多发起 2 个 socket 请求，更多请参考文档。'
       expect(success.mock.calls.length).toBe(2)
       expect(fail.mock.calls.length).toBe(1)
       expect(fail.mock.calls[0][0]).toEqual({ errMsg: expectErrMsg })
@@ -150,7 +150,7 @@ describe('websocket', () => {
           reason: closeReason,
           success: (res) => {
             expect(socketTaskClose).toHaveBeenCalled()
-            expect(res.errMsg).toMatch('sendSocketMessage:ok')
+            expect(res.errMsg).toMatch('closeSocket:ok')
           },
         })
       })
@@ -166,4 +166,51 @@ describe('websocket', () => {
       })
     })
   })
+})
+
+test('socket methods are available before await and isolated per app', async () => {
+  const { createSocketApi } = require('../src/lib/sockets')
+  const a = createSocketApi()
+  const b = createSocketApi()
+  const opts = { url: 'wss://localhost:3041' }
+  const p = a.connectSocket(opts)
+  expect(typeof p.onMessage).toBe('function')
+  expect(typeof p.send).toBe('function')
+  await a.connectSocket(opts)
+  const other = await b.connectSocket(opts)
+  const one = await p
+  const close = jest.spyOn(one.ws, 'close')
+  const keep = jest.spyOn(other.ws, 'close')
+  a.dispose()
+  expect(close).toHaveBeenCalledTimes(1)
+  expect(keep).not.toHaveBeenCalled()
+  b.dispose()
+})
+
+test('global and task listeners coexist and the global socket stays in its own app', async () => {
+  const { createSocketApi } = require('../src/lib/sockets')
+  const a = createSocketApi()
+  const b = createSocketApi()
+  const url = 'wss://localhost:3133'
+  const server = new Server(url)
+  const seen = jest.fn(), other = jest.fn()
+  try {
+    const opened = new Promise(resolve => a.onSocketOpen(resolve))
+    const globalMessage = new Promise(resolve => a.onSocketMessage(resolve))
+    b.onSocketMessage(other)
+    const task = a.connectSocket({ url })
+    task.onMessage(seen)
+    const message = new Promise(resolve => task.onMessage(resolve))
+    await opened
+    expect(task.readyState).toBe(task.OPEN)
+    expect((await task).socketTaskId).toBe(task.socketTaskId)
+    server.on('message', data => server.send(data))
+    await a.sendSocketMessage({ data: 'test' })
+    await expect(globalMessage).resolves.toEqual({ data: 'test' })
+    await expect(message).resolves.toEqual({ data: 'test' })
+    expect(seen).toHaveBeenCalledTimes(1)
+    expect(other).not.toHaveBeenCalled()
+    await expect(a.closeSocket()).resolves.toEqual({ errMsg: 'closeSocket:ok' })
+    await expect(a.sendSocketMessage({ data: 'late' })).rejects.toMatchObject({ errMsg: 'sendSocketMessage:fail no socket' })
+  } finally { a.dispose(); b.dispose(); server.stop() }
 })

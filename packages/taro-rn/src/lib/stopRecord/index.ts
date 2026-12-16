@@ -1,0 +1,1 @@
+export { stopRecord } from '../getRecorderManager'

@@ -63,7 +63,7 @@ export function getResolver (opt: Options = {}, config: IProjectConfig, resolveR
   const blockList = getBlockList(config)
   const handleEntryFile = (opt.fromRunner ?? true) ? handleTaroFile : handleFile
   const resolver: any = {
-    sourceExts: ['ts', 'tsx', 'js', 'jsx', 'scss', 'sass', 'less', 'css', 'pcss', 'json', 'styl', 'cjs', 'svgx'],
+    sourceExts: ['ts', 'tsx', 'js', 'jsx', 'wxs', 'scss', 'sass', 'less', 'css', 'pcss', 'json', 'styl', 'cjs', 'svgx'],
     // @ts-ignore
     resolveRequest: (context, moduleName, platform) => {
       return handleEntryFile(context, moduleName, platform, config, resolveRequest)

@@ -1,0 +1,1 @@
+export { stopCompass } from '../compass'

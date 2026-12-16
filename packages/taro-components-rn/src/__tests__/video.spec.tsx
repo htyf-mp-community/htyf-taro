@@ -38,3 +38,53 @@ describe('Video', () => {
     expect(createVideoPlayer).toHaveBeenCalledWith({ uri: videoOpts.src })
   })
 })
+
+it('keeps identical video ids in separate pages and reports progress in seconds', () => {
+  const { QueryContext, QueryScope } = require('../query')
+  const { act } = require('@testing-library/react-native')
+  const first = new QueryScope()
+  const second = new QueryScope()
+  const progress = jest.fn()
+  const mounted = render(<QueryContext.Provider value={first}>
+    <Video id='intro' src='clip.mp4' onTimeUpdate={progress} />
+  </QueryContext.Provider>)
+  const player = (createVideoPlayer as jest.Mock).mock.results.at(-1).value
+  const locate = first.videoLocator('intro')
+  locate().seek(4.2)
+  expect(player.currentTime).toBe(4.2)
+  player.duration = 20
+  player.playing = true
+  const tick = player.addListener.mock.calls.find(([name]) => name === 'timeUpdate')[1]
+  act(() => tick())
+  expect(progress.mock.calls[0][0].detail).toEqual({ currentTime: 4.2, duration: 20 })
+  expect(player.pause).not.toHaveBeenCalled()
+  expect(() => second.videoLocator('intro')()).toThrow(/not found/)
+  mounted.unmount()
+  expect(() => locate()).toThrow(/not found/)
+  expect(player.release).toHaveBeenCalledTimes(1)
+})
+
+it('tracks native picture events only after confirmation and cleans up on unmount', () => {
+  const { QueryContext, QueryScope } = require('../query')
+  const scope = new QueryScope()
+  const enter = jest.fn()
+  const leave = jest.fn()
+  const screen = render(<QueryContext.Provider value={scope}>
+    <Video src='video.mp4' pictureInPictureMode='push' onEnterPictureInPicture={enter} onLeavePictureInPicture={leave} />
+  </QueryContext.Provider>)
+  const view = screen.getByTestId('video-view').props
+  expect(view.allowsPictureInPicture).toBe(true)
+  expect(scope.players.windows.active()).toBe(false)
+  view.onPictureInPictureStart()
+  view.onPictureInPictureStart()
+  expect(scope.players.windows.active()).toBe(true)
+  expect(enter).toHaveBeenCalledTimes(1)
+  view.onPictureInPictureStop()
+  expect(leave).toHaveBeenCalledTimes(1)
+  expect(scope.players.windows.active()).toBe(false)
+  view.onPictureInPictureStart()
+  screen.unmount()
+  expect(scope.players.windows.active()).toBe(false)
+  view.onPictureInPictureStart()
+  expect(scope.players.windows.active()).toBe(false)
+})

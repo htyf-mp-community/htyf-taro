@@ -1,10 +1,28 @@
-import { useEffect, useRef, useState } from 'react'
+import { datasetOf } from '../../query'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { OpenTap } from './OpenTap'
 import {
   GestureResponderEvent,
   GestureResponderHandlers, PanResponder, Platform
 } from 'react-native'
 
 import { omit } from '../../utils'
+
+// Call the current sandbox's listener without retaining a page or client in shared components.
+export function dispatchTouch (callback: Function, event: unknown) {
+  type Client = {
+    miniProgramErrors?: { invoke (fn: Function, receiver: unknown, args: unknown[]): unknown }
+    dispatchMiniProgramTap?: (run: () => void) => void
+  }
+  const client = (globalThis as { __DGZ_GLOBAL_CURRENT_MP_CLIENT__?: Client }).__DGZ_GLOBAL_CURRENT_MP_CLIENT__
+  const run = () => {
+    const errors = client?.miniProgramErrors
+    if (errors) errors.invoke(callback, undefined, [event])
+    else callback(event)
+  }
+  if ((event as { type?: string })?.type === 'tap' && client?.dispatchMiniProgramTap) client.dispatchMiniProgramTap(run)
+  else run()
+}
 
 export const clickableHandlers: Array<keyof GestureResponderHandlers> = [
   'onStartShouldSetResponder',
@@ -21,23 +39,26 @@ export const clickableHandlers: Array<keyof GestureResponderHandlers> = [
   'onMoveShouldSetResponderCapture',
 ]
 
-const getWxAppEvent = (event: GestureResponderEvent) => {
-  const nativeEvent = event.nativeEvent
+export function getWxAppEvent (event: GestureResponderEvent | undefined, props: { id?: string }, type = 'tap') {
+  const dataset = datasetOf(props)
+  const nativeEvent: Partial<GestureResponderEvent['nativeEvent']> = event?.nativeEvent ?? {}
   const { timestamp, target, pageX, pageY, touches = [], changedTouches = [] } = nativeEvent
   return {
-    type: 'tap',
-    timeStamp: timestamp,
+    type,
+    timeStamp: timestamp ?? event?.timeStamp ?? Date.now(),
+    stopPropagation: () => event?.stopPropagation?.(),
+    preventDefault: () => event?.preventDefault?.(),
     target: {
-      id: target,
-      dataset: {}
+      id: props.id ?? String(target ?? ''),
+      dataset
     },
     currentTarget: {
-      id: target,
-      dataset: {}
+      id: props.id ?? String(target ?? ''),
+      dataset
     },
     detail: {
-      x: pageX,
-      y: pageY
+      x: pageX ?? 0,
+      y: pageY ?? 0
     },
     touches: touches.map((item) => {
       return {
@@ -60,6 +81,9 @@ const getWxAppEvent = (event: GestureResponderEvent) => {
   }
 }
 const useClickable = (props: any) => {
+  const tap = useContext(OpenTap)
+  const run = useRef(tap)
+  run.current = tap
   const {
     style,
     hoverStyle,
@@ -71,19 +95,6 @@ const useClickable = (props: any) => {
     // onTouchCancel,
     onTouchEnd,
   } = props
-
-  if (
-    !hoverStyle &&
-    // !hoverStopPropagation &&
-    !onClick &&
-    !onLongPress &&
-    !onTouchStart &&
-    // !onTouchMove &&
-    // !onTouchCancel &&
-    !onTouchEnd
-  ) {
-    return props
-  }
 
   const [isHover, setIsHover] = useState(false)
 
@@ -143,14 +154,14 @@ const useClickable = (props: any) => {
       onShouldBlockNativeResponder: () => false,
       onPanResponderGrant: (evt: GestureResponderEvent) => {
         const { onTouchStart } = ref.current.props
-        onTouchStart && onTouchStart(getWxAppEvent(evt))
+        onTouchStart && dispatchTouch(onTouchStart, getWxAppEvent(evt, ref.current.props, 'touchstart'))
         ref.current.startTimestamp = evt.nativeEvent.timestamp
         setStartTimer()
       },
       onPanResponderTerminationRequest: () => true,
       onPanResponderRelease: (evt: GestureResponderEvent, gestureState) => {
         const { onClick, onLongPress, onTouchEnd } = ref.current.props
-        onTouchEnd && onTouchEnd(getWxAppEvent(evt))
+        onTouchEnd && dispatchTouch(onTouchEnd, getWxAppEvent(evt, ref.current.props, 'touchend'))
         const endTimestamp = evt.nativeEvent.timestamp
         let gapTime = endTimestamp - ref.current.startTimestamp
         // 1 =>3, 修复部分android机型(三星折叠屏尤为明显),单击时dx,dy为>1，而被误判为move的情况。
@@ -167,9 +178,9 @@ const useClickable = (props: any) => {
             }
           }
           if (gapTime <= 350) {
-            onClick && onClick(getWxAppEvent(evt))
+            if (onClick) run.current(() => dispatchTouch(onClick, getWxAppEvent(evt, ref.current.props, 'tap')))
           } else {
-            onLongPress && onLongPress(getWxAppEvent(evt))
+            onLongPress && dispatchTouch(onLongPress, getWxAppEvent(evt, ref.current.props, 'longpress'))
           }
         }
         setStayTimer()
@@ -181,6 +192,19 @@ const useClickable = (props: any) => {
       }
     })
   ).current
+
+  if (
+    !hoverStyle &&
+    // !hoverStopPropagation &&
+    !onClick &&
+    !onLongPress &&
+    !onTouchStart &&
+    // !onTouchMove &&
+    // !onTouchCancel &&
+    !onTouchEnd
+  ) {
+    return props
+  }
 
   return {
     ...omit(props, [

@@ -1,145 +1,127 @@
-import { Camera } from 'expo-camera'
+import { getCameraLocator } from '@htyf-mp/taro-runtime-rn'
+import { Camera, type CameraView } from 'expo-camera'
+import { deviceAccess, checkAccess } from '../../utils/deviceAccess'
+import { invoke } from '../../utils/result'
+import { files } from '../file'
 
-import { errorHandler, successHandler } from '../../utils'
+type Handle = ReturnType<ReturnType<typeof getCameraLocator>>
+type Video = { tempVideoPath: string, tempThumbPath: string }
+type Recording = { view?: CameraView, result?: Promise<Video>, stopping?: boolean }
+const recordings = new WeakMap<Handle, Recording>()
+const qualities = { original: 1, high: 1, normal: 0.6, low: 0.3 }
 
-const globalAny: any = global
+export function createCameraContext (id?: string) {
+  const locate = getCameraLocator(id)
+  const access = deviceAccess()
 
-class CameraContext {
-  private cameraRef: any
-  private recordCallback: Taro.CameraContext.StopRecordOption
-
-  constructor(cameraRef) {
-    this.cameraRef = cameraRef
+  function takePhoto (opts: Taro.CameraContext.TakePhotoOption & { selfieMirror?: boolean } = {}) {
+    return invoke('takePhoto', opts, async () => {
+      const camera = locate()
+      if (recordings.has(camera)) throw new Error('recording in progress')
+      checkAccess(access, 'scope.camera')
+      const view = await camera.ready('picture')
+      checkAccess(access, 'scope.camera')
+      const photo = await view.takePictureAsync({
+        quality: qualities[opts.quality ?? 'normal'], mirror: opts.selfieMirror
+      })
+      checkAccess(access, 'scope.camera')
+      if (!photo?.uri) throw new Error('no image returned')
+      return { tempImagePath: files().importCapture(photo.uri).path }
+    })
   }
 
-  /**
-   * 开始录像
-   */
-  startRecord = (option: Taro.CameraContext.StartRecordOption) => {
-    Promise.all([Camera.requestCameraPermissionsAsync(), Camera.requestMicrophonePermissionsAsync()]).then(([cameraPermission, microphonePermission]) => {
-      if (cameraPermission.granted && microphonePermission.granted) {
-        this.cameraRef?.recordAsync().then((res) => {
-          const { uri } = res
-          const result = {
-            tempVideoPath: uri,
-            tempThumbPath: '',
-            errMsg: 'stopRecord: ok'
+  function setZoom (opts: Taro.CameraContext.SetZoomOption) {
+    return invoke('setZoom', opts, () => {
+      const zoom = locate().zoom(opts.zoom)
+      return { zoom, setZoom: zoom }
+    })
+  }
+
+  function startRecord (opts: Taro.CameraContext.StartRecordOption & { timeout?: number, selfieMirror?: boolean } = {}) {
+    return invoke('startRecord', opts, async () => {
+      const camera = locate()
+      if (recordings.has(camera)) throw new Error('already recording')
+      const maxDuration = opts.timeout ?? 30
+      if (!Number.isFinite(maxDuration) || maxDuration <= 0 || maxDuration > 300) throw new Error('invalid timeout')
+      const session: Recording = {}
+      recordings.set(camera, session)
+      let revoked = false
+      function revoke (allowed: boolean) {
+        if (allowed || revoked) return
+        revoked = true
+        if (session.view && !session.stopping) session.view.stopRecording()
+      }
+      let offCamera: (() => void) | undefined
+      let offMic: (() => void) | undefined
+      const cleanup = () => {
+        offCamera?.()
+        offMic?.()
+        if (recordings.get(camera) === session) recordings.delete(camera)
+      }
+      const check = () => {
+        if (revoked) throw new Error('auth deny')
+        checkAccess(access, 'scope.camera')
+        checkAccess(access, 'scope.record')
+      }
+      try {
+        if (access) {
+          checkAccess(access, 'scope.camera')
+          await access.request('scope.record', 'CameraContext.startRecord')
+          check()
+          offCamera = access.subscribe('scope.camera', revoke)
+          offMic = access.subscribe('scope.record', revoke)
+        }
+        if (!(await Camera.requestMicrophonePermissionsAsync()).granted) throw new Error('permission denied')
+        check()
+        const view = await camera.ready('video')
+        check()
+        if (locate() !== camera) throw new Error('camera changed')
+        session.view = view
+        const start = Date.now()
+        const recording = view.recordAsync({ maxDuration, mirror: opts.selfieMirror })
+        const result: Promise<Video> = recording.then(record => {
+          check()
+          if (!record?.uri) throw new Error('no video returned')
+          const { path, size } = files().importCapture(record.uri)
+          const video = { tempVideoPath: path, tempThumbPath: '' }
+          if (!session.stopping) {
+            opts.timeoutCallback?.({ ...video, height: '', width: '', size: String(size),
+              duration: String((Date.now() - start) / 1000) })
           }
-          this.recordCallback?.success?.(result)
-        }).catch((e) => {
-          const res = {
-            errMsg: e.message
-          }
-          option?.fail?.(res)
-          option?.complete?.(res)
-          this.recordCallback?.fail?.({ errMsg: e })
-        }).finally(() => {
-          this.recordCallback?.complete?.({ errMsg: '' })
+          return video
+        }).finally(cleanup)
+        session.result = result
+        void result.catch(error => {
+          if (!session.stopping) console.error('Camera recording interrupted', error)
         })
-        const res = {
-          errMsg: 'startRecord: ok'
-        }
-        option?.success?.(res)
-        option?.complete?.(res)
-      } else {
-        const res = {
-          errMsg: 'startRecord: fail',
-          err: Error('You have not enabled camera or microphone permissions')
-        }
-        option?.fail?.(res)
-        option?.complete?.(res)
+        // Propagate an immediate native rejection without waiting for the whole video.
+        await Promise.race([recording, Promise.resolve()])
+        return {}
+      } catch (error) {
+        cleanup()
+        throw error
       }
     })
   }
 
-  /**
-   * 结束录像
-   */
-  stopRecord = (option: Taro.CameraContext.StopRecordOption) => {
-    this.recordCallback = option
-    this.cameraRef?.stopRecording()
+  function stopRecord (opts: Taro.CameraContext.StopRecordOption = {}) {
+    return invoke<Video>('stopRecord', opts, async () => {
+      const session = recordings.get(locate())
+      if (!session?.view || !session.result || session.stopping) throw new Error('not recording')
+      session.stopping = true
+      try { session.view.stopRecording() } catch (error) { session.stopping = false; throw error }
+      return session.result
+    })
   }
 
-  /**
-   * 拍摄照片
-   */
-  takePhoto = async (option: Taro.CameraContext.TakePhotoOption) => {
-    const { quality = 'normal', success, fail, complete } = option
-    let _quality = 0
-    switch (quality) {
-      case 'high':
-        _quality = 1
-        break
-      case 'normal':
-        _quality = 0.6
-        break
-      case 'low':
-        _quality = 0.3
-        break
-    }
-    try {
-      const { granted } = await Camera.requestCameraPermissionsAsync()
-      if (granted) {
-        if (this.cameraRef?.takePictureAsync) {
-          const { uri } = await this.cameraRef.takePictureAsync({ quality: _quality })
-          const res = {
-            tempImagePath: uri,
-            errMsg: 'takePhoto: ok'
-          }
-          return successHandler(success, complete)(res)
-        } else {
-          const err = {
-            errMsg: 'takePhoto: fail',
-            err: Error('unknown')
-          }
-          return errorHandler(fail, complete)(err)
-        }
-      } else {
-        const err = {
-          errMsg: 'takePhoto: fail',
-          err: Error('You have not enabled camera permissions')
-        }
-        return errorHandler(fail, complete)(err)
-      }
-    } catch (error) {
-      const err = {
-        errMsg: 'takePhoto: fail',
-        err: error
-      }
-      return errorHandler(fail, complete)(err)
-    }
-  }
-
-  /**
-   * 获取 Camera 实时帧数据
-   * not support
-   */
-  onCameraFrame = () => {
+  function onCameraFrame () {
+    // Expo CameraView has no raw-frame stream. Report that explicitly to callback callers.
     return {
-      start(): void {
-        console.log('not support')
-      },
-      stop(): void {
-        console.log('not support')
-      }
+      start: (opts: Taro.CameraFrameListener.StartOption = {}) =>
+        invoke('start', opts, () => { throw new Error('frame stream not supported') }),
+      stop: (opts: Taro.CameraFrameListener.StopOption = {}) => invoke('stop', opts, () => ({}))
     }
   }
 
-  setZoom = () => {
-    console.log('not support')
-  }
-}
-/**
- * 创建 video 上下文 VideoContext 对象。
- * {string} @param - id video 组件的 id
- * {object} @param t - 在自定义组件下，当前组件实例的this，以操作组件内 video 组件
- */
-
-export function createCameraContext(): Taro.CameraContext | undefined {
-  const ref = globalAny._taroCamera
-  if (ref) {
-    return new CameraContext(ref)
-  } else {
-    return undefined
-  }
+  return { takePhoto, startRecord, stopRecord, setZoom, onCameraFrame } satisfies Taro.CameraContext
 }

@@ -123,6 +123,12 @@ interface PageItem {
   pagePath: string
 }
 export interface PageConfig extends CommonConfig {
+  enableShareAppMessage?: boolean
+  restartStrategy?: 'homePage' | 'homePageAndLatestPage'
+  enableShareTimeline?: boolean
+  /** Lazy imports generated alongside the original usingComponents paths. */
+  __htyfUsingComponents?: Record<string, () => any>
+  __htyfAsyncComponents?: Record<string, import('../asyncComponents').Deferred>
   /**
    * 设置为 true 则页面整体不能上下滚动；
    * 只在页面配置中有效，无法在 app.json 中设置该项
@@ -168,6 +174,7 @@ export interface AppConfig {
 
 export interface RNAppConfig {
   appConfig: AppConfig
+  taroVersion?: string
   pageList: PageItem[]
 }
 
@@ -184,6 +191,7 @@ export interface BaseOption {
 }
 
 export interface ScrollOption extends BaseOption{
+  offsetTop?: number
   selector?: string
   scrollTop?: number
   duration?: number
@@ -194,6 +202,8 @@ export interface TextStyleOption extends BaseOption{
 }
 
 export interface BackgroundOption extends BaseOption{
+  backgroundColorTop?: string
+  backgroundColorBottom?: string
   backgroundColor?: string
 }
 

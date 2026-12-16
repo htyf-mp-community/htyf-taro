@@ -20,10 +20,12 @@ export interface InputState {
 }
 
 export interface InputProps extends FormItemProps{
+  onSelectionChange?: import('react-native').TextInputProps['onSelectionChange']
+  children?: React.ReactNode
   style?: StyleProp<ViewStyle>
   value?: string
   defaultValue?: string
-  type?: 'text' | 'number' | 'idcard' | 'digit'
+  type?: 'text' | 'number' | 'idcard' | 'digit' | 'nickname'
   password?: boolean
   placeholder?: string
   disabled?: boolean

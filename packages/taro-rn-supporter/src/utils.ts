@@ -82,7 +82,7 @@ function normalizeAlias (config: IProjectConfig) {
 
 // Refrence https://webpack.js.org/configuration/resolve/#resolvealias
     // @ts-ignore
-function resolvePathFromAlias (moduleName, config: IProjectConfig) {
+function resolvePathFromAlias (moduleName, config: IProjectConfig, projectRoot = process.cwd()) {
   let newModuleName = moduleName
   const aliasPairs = normalizeAlias(config)
   aliasPairs.find(([regExp, aliasValue]) => {
@@ -98,6 +98,18 @@ function resolvePathFromAlias (moduleName, config: IProjectConfig) {
     newModuleName = path.join(modulePath, restPath) // fix window path
     return true
   })
+  // The page parent, Taro APIs and components must use one manager stack
+  // inside each app. With symlinks disabled, resolving from each importer
+  // creates separate stacks even when all three packages use the same version.
+  if (moduleName === 'react-native-root-siblings' && newModuleName === moduleName) {
+    try {
+      return require.resolve(moduleName, { paths: [projectRoot] })
+    } catch {
+      // Under strict pnpm layouts the peer may only be visible to the runtime.
+      const runtime = require.resolve('@htyf-mp/taro-runtime-rn', { paths: [projectRoot] })
+      return require.resolve(moduleName, { paths: [path.dirname(runtime)] })
+    }
+  }
   return newModuleName
 }
 

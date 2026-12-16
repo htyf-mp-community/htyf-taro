@@ -1,75 +1,67 @@
-import React from 'react'
+import * as React from 'react'
 import { Modal } from 'react-native'
-
+import { QueryContext } from '../../query'
+import { dispatchTouch, getWxAppEvent } from '../hooks/useClickable'
 import Container from './container'
-import { PageContainerProps } from './PropsType'
+import type { EventName, PageContainerProps } from './PropsType'
 
-/**
- * NOTE：当用户进行返回操作时（右滑手势、安卓物理返回键），触发 onRequestClose 回调
- */
-class _PageContainer extends React.Component<PageContainerProps, any> {
-  static defaultProps = {
-    show: false,
-    duration: 300,
-    overlay: true,
-    round: false,
-    position: 'bottom'
-  }
+type Phase = 'hidden' | 'enter' | 'open' | 'leave'
 
-  // eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types
-  componentDidUpdate(prevProps) {
-    const { onBeforeEnter, onAfterLeave } = this.props
-    // false -> true
-    if (!prevProps.show && this.props.show) {
-      onBeforeEnter && onBeforeEnter()
+export default function PageContainer (props: PageContainerProps) {
+  const layers = React.useContext(QueryContext)?.layers
+  const [phase, setPhase] = React.useState<Phase>('hidden')
+  const current = React.useRef<Phase>('hidden')
+  const release = React.useRef<() => void>(undefined)
+  const gesture = React.useRef(false)
+  const latest = React.useRef(props)
+  latest.current = props
+  const emit = React.useCallback((name: EventName) => {
+    const callback = latest.current[name]
+    if (callback) dispatchTouch(callback, getWxAppEvent(undefined, latest.current, name.slice(2).toLowerCase()))
+  }, [])
+
+  const startLeave = React.useCallback((requested = false, swipe = false) => {
+    const prev = current.current
+    if (prev !== 'open' && prev !== 'enter') return
+    gesture.current = swipe
+    current.current = 'leave'
+    if (requested) emit('onRequestClose')
+    if (prev === 'enter') emit('onEnterCancelled')
+    emit('onBeforeLeave')
+    setPhase('leave')
+  }, [emit])
+
+  React.useLayoutEffect(() => () => {
+    release.current?.()
+    current.current = 'hidden'
+  }, [layers])
+  React.useLayoutEffect(() => {
+    if (!props.show) return startLeave()
+    if (current.current === 'hidden') {
+      const unlock = layers?.claim(() => startLeave(true))
+      if (layers && !unlock) return
+      release.current = unlock
+    } else if (current.current === 'leave') emit('onLeaveCancelled')
+    else return
+    gesture.current = false
+    current.current = 'enter'
+    emit('onBeforeEnter')
+    setPhase('enter')
+  }, [layers, props.show, startLeave, emit])
+
+  const done = React.useCallback((entering: boolean) => {
+    if (current.current !== (entering ? 'enter' : 'leave')) return
+    if (!entering) {
+      release.current?.()
+      release.current = undefined
     }
-    // true -> false
-    if (prevProps.show && !this.props.show) {
-      onAfterLeave && onAfterLeave()
-    }
-  }
-
-  render(): React.ReactNode {
-    const {
-      children,
-      show,
-      duration,
-      overlay,
-      round,
-      position,
-      onRequestClose,
-      onEnter,
-      onAfterEnter,
-      onBeforeLeave,
-      onLeave,
-      overlayStyle,
-      customStyle
-    } = this.props
-    return (
-      <Modal
-        visible={show}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={onRequestClose}
-        onShow={onEnter}
-        // onDismiss={onLeave} // NOTE: 该属性只支持 iOS，故不用该属性
-      >
-        <Container
-          overlayStyle={overlayStyle}
-          customStyle={customStyle}
-          duration={duration}
-          overlay={overlay}
-          round={round}
-          position={position}
-          onAfterEnter={onAfterEnter}
-          onBeforeLeave={onBeforeLeave}
-          onLeave={onLeave}
-        >
-          {children}
-        </Container>
-      </Modal>
-    )
-  }
+    current.current = entering ? 'open' : 'hidden'
+    setPhase(current.current)
+    emit(entering ? 'onAfterEnter' : 'onAfterLeave')
+  }, [emit])
+  if (phase === 'hidden') return null
+  return <Modal visible transparent animationType='none' onRequestClose={() => startLeave(true)}>
+    <Container {...props} entering={phase !== 'leave'} emit={emit} done={done}
+      swipe={gesture.current} onSwipe={() => startLeave(true, true)} />
+  </Modal>
 }
-
-export default _PageContainer

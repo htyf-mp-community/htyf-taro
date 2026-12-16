@@ -1,5 +1,4 @@
-import { getMMKVStorage } from '../../utils/mmkvStorage'
+import { withHost } from '../../utils/host'
+import { storage } from '../storage'
 
-export function setStorageSync (key: string, data: unknown): void {
-  getMMKVStorage().set(key, JSON.stringify(data))
-}
+export const setStorageSync = withHost('setStorageSync', storage.setStorageSync)

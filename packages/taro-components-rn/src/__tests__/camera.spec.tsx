@@ -14,3 +14,16 @@ describe('Camera', () => {
     await waitFor(() => expect(screen.getByText('No access to camera')).toBeTruthy())
   })
 })
+
+it('unregisters the camera on page exit and reports denied access', async () => {
+  const { QueryContext, QueryScope } = require('../query')
+  const scope = new QueryScope()
+  const onError = jest.fn()
+  const screen = render(<QueryContext.Provider value={scope}>
+    <_Camera id='main' onError={onError} />
+  </QueryContext.Provider>)
+  await waitFor(() => expect(onError).toHaveBeenCalledWith({ detail: { errMsg: 'permission denied' } }))
+  expect(scope.cameraLocator()()).toBe(scope.cameraLocator('main')())
+  screen.unmount()
+  expect(() => scope.cameraLocator()()).toThrow(/not found/)
+})

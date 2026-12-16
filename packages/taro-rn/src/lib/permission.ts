@@ -1,111 +1,84 @@
 import { Camera } from 'expo-camera'
 import { getMediaLibraryPermissionsAsync, requestMediaLibraryPermissionsAsync } from 'expo-image-picker'
-import {
-  getForegroundPermissionsAsync,
-  // getBackgroundPermissionsAsync,
-  requestForegroundPermissionsAsync,
-  // requestBackgroundPermissionsAsync
-} from 'expo-location'
-import { AppState, Linking, NativeEventSubscription } from 'react-native'
+import { getForegroundPermissionsAsync, requestForegroundPermissionsAsync } from 'expo-location'
+import { AppState, Linking } from 'react-native'
+import { withHost } from '../utils/host'
+import { requestAlbumWrite } from './album'
+import { invoke } from '../utils/result'
+import { preciseLocationGranted, requestCoarsePermission } from '../utils/locationPermission'
 
-import { errorHandler, successHandler } from '../utils'
-
-const {
-  getCameraPermissionsAsync,
-  getMicrophonePermissionsAsync,
-  requestCameraPermissionsAsync,
-  requestMicrophonePermissionsAsync
-} = Camera
-
-const scopeMap = {
+const scopes = {
   'scope.userLocation': [getForegroundPermissionsAsync, requestForegroundPermissionsAsync],
-  'scope.record': [getMicrophonePermissionsAsync, requestMicrophonePermissionsAsync],
+  'scope.record': [Camera.getMicrophonePermissionsAsync, Camera.requestMicrophonePermissionsAsync],
   'scope.writePhotosAlbum': [getMediaLibraryPermissionsAsync, requestMediaLibraryPermissionsAsync],
-  'scope.camera': [getCameraPermissionsAsync, requestCameraPermissionsAsync],
-  // 'scope.userLocationBackground': [getBackgroundPermissionsAsync, requestBackgroundPermissionsAsync],
-  // 'scope.NOTIFICATIONS': Permissions.NOTIFICATIONS,
-  // 'scope.USER_FACING_NOTIFICATIONS': Permissions.USER_FACING_NOTIFICATIONS,
-  // 'scope.CONTACTS': Permissions.CONTACTS,
-  // 'scope.CALENDAR': Permissions.CALENDAR,
-  // 'scope.REMINDERS': Permissions.REMINDERS, // ios only
-  // 'scope.SYSTEM_BRIGHTNESS': Permissions.SYSTEM_BRIGHTNESS
-}
+  'scope.camera': [Camera.getCameraPermissionsAsync, Camera.requestCameraPermissionsAsync]
+} as const
 
-let stateListener // 缓存监听函数
-let appStateSubscription: NativeEventSubscription | undefined
-
-const getAuthSetting = async () => {
-  const auths = {}
-
-  await Promise.all(Object.keys(scopeMap).map(async key => {
-    const { granted } = await scopeMap[key][0]()
-    auths[key] = granted
-  }))
-
-  return auths
-}
-
-const handleAppStateChange = async (_nextAppState, resolve, reject, opts) => {
-  const { success, fail, complete } = opts
-  const res: any = {}
-
-  if (AppState.currentState === 'active') {
-    try {
-      res.authSetting = await getAuthSetting()
-      res.errMsg = 'openSetting:ok'
-      success?.(res)
-      complete?.(res)
-
-      appStateSubscription?.remove()
-      resolve(res)
-    } catch (error) {
-      res.errMsg = 'openSetting:fail'
-      fail?.(res)
-      complete?.(res)
-
-      reject(error)
-    }
-  }
-  // AppState.currentState = nextAppState;
-}
-
-export async function authorize(opts: Taro.authorize.Option): Promise<TaroGeneral.CallbackResult> {
-  const { scope, success, fail, complete } = opts
-  const res: any = {}
-
-  try {
-    const { granted } = await scopeMap[scope][1]()
-    if (granted) {
-      res.errMsg = 'authorize:ok'
-      return successHandler(success, complete)(res)
+async function readSettings () {
+  const authSetting: Record<string, boolean> = {}
+  await Promise.all((Object.keys(scopes) as (keyof typeof scopes)[]).map(async key => {
+    const get = scopes[key][0]
+    if (!get) return
+    const permission = await get()
+    if (permission.status === 'undetermined') return
+    if (key === 'scope.userLocation') {
+      authSetting['scope.userFuzzyLocation'] = permission.granted
+      authSetting[key] = preciseLocationGranted(permission)
     } else {
-      res.errMsg = 'authorize:denied/undetermined'
-      return errorHandler(fail, complete)(res)
+      authSetting[key] = permission.granted
     }
-  } catch (error) {
-    res.errMsg = 'authorize:fail'
-    return errorHandler(fail, complete)(res)
-  }
+  }))
+  // HTYF has no WeChat subscription templates. Never imply that a template is authorized.
+  return { authSetting, miniprogramAuthSetting: { ...authSetting },
+    subscriptionsSetting: { mainSwitch: false, itemSettings: {} } }
 }
 
-export async function getSetting(opts: Taro.getSetting.Option = {}): Promise<Taro.getSetting.SuccessCallbackResult> {
-  const { success, fail, complete } = opts
-  const res: any = {}
-
-  try {
-    res.authSetting = await getAuthSetting()
-    res.errMsg = 'getSetting:ok'
-    return successHandler(success, complete)(res)
-  } catch (error) {
-    res.errMsg = 'getSetting:fail'
-    return errorHandler(fail, complete)(res)
-  }
-}
-
-export function openSetting(opts: Taro.openSetting.Option = {}): Promise<Taro.openSetting.SuccessCallbackResult> {
-  return new Promise((resolve, reject) => {
-    stateListener = (next) => handleAppStateChange(next, resolve, reject, opts)
-    appStateSubscription = AppState.addEventListener('change', stateListener)
-    Linking.openSettings()
+export function authorize (opts: Taro.authorize.Option) {
+  return invoke('authorize', opts, async () => {
+    if (opts.scope === 'scope.writePhotosAlbum') {
+      if (!await requestAlbumWrite()) throw new Error('permission denied')
+      return {}
+    }
+    if (opts.scope === 'scope.userFuzzyLocation') {
+      if (!await requestCoarsePermission()) throw new Error('permission denied')
+      return {}
+    }
+    const request = scopes[opts.scope as keyof typeof scopes]?.[1]
+    if (!request) throw new Error('unsupported scope')
+    const permission = await request()
+    if (!permission.granted || (opts.scope === 'scope.userLocation' && !preciseLocationGranted(permission))) {
+      throw new Error('permission denied')
+    }
+    return {}
   })
 }
+
+export function getSetting (opts: Taro.getSetting.Option = {}) {
+  return invoke('getSetting', opts, readSettings)
+}
+
+export function createSettings () {
+  const pending = new Set<() => void>()
+  function openSetting (opts: Taro.openSetting.Option = {}) {
+    return invoke('openSetting', opts, () => new Promise<Awaited<ReturnType<typeof readSettings>>>((resolve, reject) => {
+      function finish () {
+        if (!pending.delete(cancel)) return false
+        subscription.remove()
+        return true
+      }
+      function cancel () {
+        if (finish()) reject(new Error('cancel'))
+      }
+      const subscription = AppState.addEventListener('change', state => {
+        if (state === 'active' && finish()) void readSettings().then(resolve, reject)
+      })
+      pending.add(cancel)
+      void Promise.resolve().then(() => {
+        if (pending.has(cancel)) return Linking.openSettings()
+      }).catch(error => { if (finish()) reject(error) })
+    }))
+  }
+  return { openSetting, dispose: () => pending.forEach(cancel => cancel()) }
+}
+
+export const openSetting = withHost('openSetting', createSettings().openSetting)

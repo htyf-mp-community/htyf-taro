@@ -17,9 +17,11 @@ describe('base64 and arrayBuffer', () => {
     test('能正常转换为ArrayBuffer', () => {
       const base64 = 'CxZY'
       const arrayBuffer = Taro.base64ToArrayBuffer(base64)
-      expect(arrayBuffer[0]).toBe(11)
-      expect(arrayBuffer[1]).toBe(22)
-      expect(arrayBuffer[2]).toBe(88)
+      expect(arrayBuffer).toBeInstanceOf(ArrayBuffer)
+      const bytes = new Uint8Array(arrayBuffer)
+      expect(bytes[0]).toBe(11)
+      expect(bytes[1]).toBe(22)
+      expect(bytes[2]).toBe(88)
     })
   })
 })

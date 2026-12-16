@@ -1,1 +1,1 @@
-export { createSelectorQuery } from '../unsupportedApi'
+export { createSelectorQuery } from '@htyf-mp/taro-runtime-rn'

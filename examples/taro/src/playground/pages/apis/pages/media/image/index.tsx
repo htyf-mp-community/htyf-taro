@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import Taro from '@tarojs/taro';
-import { View, Image, Button } from '@tarojs/components';
-import { hadlePermissionsDeny } from '../../../../utils/index'
+import { View, Image, Button, Text } from '@tarojs/components';
 import './index.scss';
 
 /**
@@ -16,37 +15,40 @@ const Index = () => {
   const [source, setSource] = useState(initSource);
   const [tempFilePaths, setTempFilePath] = useState(initPaths);
 
+  const [status, setStatus] = useState('')
+  const [busy, setBusy] = useState(false)
+  const isLocal = !!source && !/^https?:/i.test(source)
+  const send = async (operation: 'save' | 'share' | 'file' | 'favorite') => {
+    if (busy || !isLocal) return
+    setBusy(true)
+    try {
+      if (operation === 'share') await Taro.showShareImageMenu({ path: source })
+      if (operation === 'favorite') await Taro.addFileToFavorites({ filePath: source })
+      if (operation === 'file') await Taro.shareFileMessage({ filePath: source })
+      if (operation === 'save') await Taro.saveImageToPhotosAlbum({ filePath: source })
+      setStatus(operation === 'save' ? '已保存到相册' : '已完成所选操作')
+    } catch (error) {
+      setStatus((error as { errMsg: string }).errMsg)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <View className='api-page'>
       <View className='common-border' style={{ alignItems: 'center' }}>
         <Image src={source} />
       </View>
-      <Button
-        type="primary"
-        className="api-page-btn-success"
-        onClick={async () => {
-          const res = await Taro.getSetting({})
-          if (!res.authSetting['scope.writePhotosAlbum']) {
-            Taro.authorize({
-              scope: 'scope.writePhotosAlbum',
-              fail: (err) => {
-                if (err.errMsg === 'authorize:denied/undetermined' || err.errMsg === 'authorize:fail') {
-                  hadlePermissionsDeny({ perssionText: '照片' })
-                }
-              }
-            })
-          } else {
-            Taro.saveImageToPhotosAlbum({
-              filePath: source,
-            }).then(() => {
-              Taro.showToast({ title: '保存成功' })
-            }).catch(err => {
-              console.log('失败：', err);
-              Taro.showToast({ title: '保存失败', icon: 'none' })
-            });
-          }
-        }}
-      >Taro.saveImageToPhotosAlbum</Button>
+      <Text>{isLocal ? '可分享或保存这张本地图片' : '请先选择或下载图片'}</Text>
+      <Button type='primary' className='api-page-btn-success' disabled={!isLocal || busy}
+        onClick={() => send('save')}>Taro.saveImageToPhotosAlbum</Button>
+      <Button className='api-page-btn-success' disabled={!isLocal || busy || !Taro.canIUse('showShareImageMenu')}
+        onClick={() => send('share')}>Taro.showShareImageMenu</Button>
+      <Button className='api-page-btn-success' disabled={!isLocal || busy || !Taro.canIUse('shareFileMessage')}
+        onClick={() => send('file')}>Taro.shareFileMessage</Button>
+      <Button className='api-page-btn-success' disabled={!isLocal || busy || !Taro.canIUse('addFileToFavorites')}
+        onClick={() => send('favorite')}>Taro.addFileToFavorites</Button>
+      {!!status && <Text>{status}</Text>}
       <Button
         type="primary"
         className="api-page-btn-success"
@@ -101,6 +103,7 @@ const Index = () => {
             count: 3,
             sourceType: ['album'],
             success: res => {
+              setStatus('')
               setTempFilePath(res.tempFilePaths);
               setSource(res.tempFilePaths[0])
             },
@@ -120,6 +123,7 @@ const Index = () => {
               console.log(res);
               if (res.statusCode == 200) {
                 Taro.showToast({ title: '下载完成（临时文件）', icon: 'none' });
+                setStatus('')
                 setSource(res.tempFilePath);
               }
             },

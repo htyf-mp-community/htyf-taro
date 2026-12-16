@@ -4,9 +4,14 @@ import { EventChannel } from '@tarojs/shared'
 import React, { Component, ComponentProps, createElement, createRef, forwardRef } from 'react'
 import { RootSiblingParent } from 'react-native-root-siblings'
 
+import { appErrors, runLifecycle } from './appErrors'
+import { copyReferrer, dispatchAppEvent, releaseAppEvents, setEntry } from './appEvents'
+import { prepareExitState } from './exitState'
 import { Current } from './current'
+import { traceLifecycle } from './diagnostics'
 import { AppInstance, PageLifeCycle } from './instance'
 import { getPageInstance, subscribePageEvents } from './page'
+import { appPerformance, releaseStandalonePerformance } from './performance'
 import { createRouter, getInitOptions, getRouteEventChannel } from './router'
 import { RNAppConfig } from './types/index'
 import { HOOKS_APP_ID, isFunction } from './utils'
@@ -20,7 +25,9 @@ export function isClassComponent (component): boolean {
 let launchOptions = { path: '', query: {} }
 
 export function getLaunchOptionsSync () {
-  return { ...launchOptions, query: { ...launchOptions.query } }
+  const result = { ...launchOptions, query: { ...launchOptions.query } }
+  if (result.referrerInfo) result.referrerInfo = copyReferrer(result.referrerInfo)
+  return result
 }
 
 function getInitialProps (props) {
@@ -29,7 +36,15 @@ function getInitialProps (props) {
   const host = client?.getLaunchOptionsSync?.() ?? client?.launchOptions
   const path = props.initPath ?? host?.path
   const query = props.initParams ?? host?.query
+  const entry = {}
+  if (props.initPath == null && typeof host?.scene === 'number') entry.scene = host.scene
+  if (props.initPath == null && host?.referrerInfo?.appId) {
+    entry.scene = host.scene
+    entry.referrerInfo = copyReferrer(host.referrerInfo)
+    entry.apiCategory = host.apiCategory
+  }
   return {
+    entry,
     initPath: typeof path === 'string' ? path : '',
     initParams: query && typeof query === 'object' && !Array.isArray(query) ? query : {}
   }
@@ -64,21 +79,42 @@ export function createReactNativeApp (AppEntry: any, config: RNAppConfig, FirstP
       // @ts-ignore
       constructor (props) {
         super(props)
-        this.routerConfig = { ...routerConfig, ...getInitialProps(props) }
+        this.timeline = appPerformance()
+        const { entry, ...initial } = getInitialProps(props)
+        this.closeExitState = prepareExitState(appInst, config, initial, !!entry.referrerInfo)
+        this.routerConfig = { ...routerConfig, ...initial }
         launchOptions = needNavigate
           ? getInitOptions(this.routerConfig)
           : { path: config.pageList[0].pagePath, query: this.routerConfig.initParams }
+        launchOptions = { ...launchOptions, ...entry }
+        setEntry(launchOptions)
       }
 
       componentDidMount () {
         this.unsubscribe = subscribePageEvents()
+        this.errors = appErrors()
+        const app = appRef.current
+        if (isReactComponent && typeof app?.onError === 'function') {
+          this.removeError = this.errors.subscribeError(message => app.onError(message))
+        }
+        if (isReactComponent && typeof app?.onUnhandledRejection === 'function') {
+          this.removeRejection = this.errors.subscribeRejection(event => app.onUnhandledRejection(event))
+        }
         const options = getLaunchOptionsSync()
         triggerAppLifecycle('onLaunch', options)
-        triggerAppLifecycle('componentDidShow', options)
+        triggerAppLifecycle('componentDidShow', getLaunchOptionsSync())
       }
 
       componentWillUnmount () {
+        this.closeExitState?.()
         this.unsubscribe?.()
+        this.removeError?.()
+        this.removeRejection?.()
+        if (Current.app === appInst) {
+          this.errors?.clear()
+          releaseStandalonePerformance(this.timeline)
+          releaseAppEvents()
+        }
       }
 
       // 导航onUnhandledAction
@@ -154,6 +190,14 @@ export function createReactNativeApp (AppEntry: any, config: RNAppConfig, FirstP
           triggerAppLifecycle('componentDidHide', options)
         }
       },
+      onError: {
+        enumerable: true, writable: true,
+        value (error) { if (Current.app === appInst) appErrors().reportError(error) }
+      },
+      onUnhandledRejection: {
+        enumerable: true, writable: true,
+        value (event) { if (Current.app === appInst) appErrors().reportRejection(event.reason, event.promise) }
+      },
       onPageNotFound: {
         enumerable: true,
         writable: true,
@@ -165,26 +209,17 @@ export function createReactNativeApp (AppEntry: any, config: RNAppConfig, FirstP
     }
   )
 
-        // @ts-ignore
   function triggerAppLifecycle (lifecycle: keyof PageLifeCycle | keyof AppInstance, ...args) {
-    try {
-      const app = appRef.current
-      if (isReactComponent) {
-        // @ts-ignore
-        app?.[lifecycle] && app?.[lifecycle](...args)
-      } else {
-        const instance = getPageInstance(HOOKS_APP_ID)
-        if (instance) {
-        // @ts-ignore
-          const func = instance[lifecycle]
-          if (Array.isArray(func)) {
-            func.forEach((cb) => cb.apply(app, args))
-          }
-        }
+    traceLifecycle('App', String(lifecycle))
+    dispatchAppEvent(lifecycle, args[0])
+    const app = appRef.current
+    if (isReactComponent) {
+      if (typeof app?.[lifecycle] === 'function') runLifecycle(app[lifecycle], app, args)
+    } else {
+      const callbacks = getPageInstance(HOOKS_APP_ID)?.[lifecycle]
+      if (Array.isArray(callbacks)) {
+        callbacks.forEach(cb => runLifecycle(cb, app, args))
       }
-    } catch (err) {
-        // @ts-ignore
-      throw new Error(err)
     }
   }
 

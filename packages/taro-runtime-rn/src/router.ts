@@ -2,6 +2,8 @@
  * router-rn 接口都改为require 引入， 单页不引用的router
  *
  */
+import { appPerformance } from './performance'
+
 let routerObj: any = {}
 try {
   routerObj = require('@htyf-mp/taro-router-rn')
@@ -19,6 +21,8 @@ function getApi (key) {
 
 export const rnNavigationRef = routerObj?.navigationRef ?? null
 export const PageProvider = routerObj?.PageProvider ?? null
+export const watchTabBarVisibility: typeof import('@htyf-mp/taro-router-rn').watchTabBarVisibility | undefined = routerObj?.watchTabBarVisibility
+export const createPageReturn: typeof import('@htyf-mp/taro-router-rn').createPageReturn | undefined = routerObj?.createPageReturn
 
 export const getRouteEventChannel = getApi('getRouteEventChannel')
 export const getCurrentRoute = getApi('getCurrentRoute')
@@ -30,11 +34,16 @@ export const getInitOptions = getApi('getInitOptions')
 export const hideNavigationBarLoading = getApi('hideNavigationBarLoading')
 export const hideTabBar = getApi('hideTabBar')
 export const hideTabBarRedDot = getApi('hideTabBarRedDot')
-export const navigateBack = getApi('navigateBack')
-export const navigateTo = getApi('navigateTo')
-export const redirectTo = getApi('redirectTo')
-export const reLaunch = getApi('reLaunch')
-export const switchTab = getApi('switchTab')
+// Pass the caller's timeline explicitly. A shared navigator can outlive a sandbox.
+function timedRoute (method: Parameters<typeof import('@htyf-mp/taro-router-rn').navigate>[1]) {
+  if (typeof routerObj.navigate !== 'function') return getApi(method)
+  return (options = {}) => routerObj.navigate(options, method, appPerformance().route)
+}
+export const navigateBack = timedRoute('navigateBack')
+export const navigateTo = timedRoute('navigateTo')
+export const redirectTo = timedRoute('redirectTo')
+export const reLaunch = timedRoute('reLaunch')
+export const switchTab = timedRoute('switchTab')
 export const removeTabBarBadge = getApi('removeTabBarBadge')
 export const setNavigationBarColor = getApi('setNavigationBarColor')
 export const setNavigationBarTitle = getApi('setNavigationBarTitle')

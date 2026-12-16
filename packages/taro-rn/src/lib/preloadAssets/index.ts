@@ -1,0 +1,1 @@
+export { preloadAssets } from '../assets'

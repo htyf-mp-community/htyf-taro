@@ -1,5 +1,4 @@
-import { getMMKVStorage } from '../../utils/mmkvStorage'
+import { withHost } from '../../utils/host'
+import { storage } from '../storage'
 
-export function clearStorageSync (): void {
-  getMMKVStorage().clearAll()
-}
+export const clearStorageSync = withHost('clearStorageSync', storage.clearStorageSync)
