@@ -1,4 +1,4 @@
-import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
+import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from '../../platform/svg'
 
 const strokes = {
   arrow: 'M4 12h16m-7-7 7 7-7 7',

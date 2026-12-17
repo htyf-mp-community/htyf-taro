@@ -52,7 +52,7 @@ export default function Home() {
     </View>
     <Section title='可视化' />
     <View className='kit-card'>
-      <MenuRow title='ECharts 图表' subtitle='对照 SVG 与 Skia 的绘制效果' icon='chart' tone={4} last
+      <MenuRow title='ECharts 图表' subtitle={process.env.TARO_ENV === 'weapp' ? '微信 Canvas 2D 图表' : process.env.TARO_ENV === 'h5' ? '对照 SVG 与 Canvas 的绘制效果' : '对照 SVG 与 Skia 的绘制效果'} icon='chart' tone={4} last
         onClick={() => Taro.navigateTo({url: '/playground/pages/explore/charts/entry'})} />
     </View>
   </View>

@@ -47,8 +47,8 @@ import {
 } from 'echarts/components';
 import { LabelLayout, UniversalTransition } from 'echarts/features';
 import { useEffect, useRef } from 'react';
-import { useWindowDimensions } from 'react-native';
-import { SVGRenderer, SkiaRenderer, SkiaChart as SkiaComponent, SvgChart as SvgComponent } from '@wuba/react-native-echarts';
+import { useWindowDimensions } from '../../../platform/screen';
+import { SVGRenderer, SecondaryRenderer, SecondaryChart, SvgChart, secondaryType, secondaryLabel, rendererPlatform } from './renderers';
 import { Text, View } from '@tarojs/components';
 
 import './echarts.scss';
@@ -95,7 +95,7 @@ echarts.use([
   LabelLayout,
   UniversalTransition,
   SVGRenderer,
-  SkiaRenderer,
+  SecondaryRenderer,
   LegendComponent,
   MarkLineComponent,
   MarkPointComponent,
@@ -120,6 +120,7 @@ export default function EchartsPage({ option, width: requestedWidth, height = E_
   const skiaRef = useRef<any>(null);
   useEffect(() => {
     let chart: echarts.ECharts;
+    let cleanup: unknown;
     if (svgRef.current) {
       // @ts-ignore
       chart = echarts.init(svgRef.current, 'light', {
@@ -128,25 +129,31 @@ export default function EchartsPage({ option, width: requestedWidth, height = E_
         height
       });
       option && chart.setOption(option);
-      onSVGInit?.(chart);
+      cleanup = onSVGInit?.(chart);
     }
-    return () => chart?.dispose();
+    return () => {
+      if (typeof cleanup === 'function') cleanup();
+      chart?.dispose();
+    };
   }, [option, width, height]);
 
   useEffect(() => {
     let chart: echarts.ECharts;
+    let cleanup: unknown;
     if (skiaRef.current) {
       // @ts-ignore
       chart = echarts.init(skiaRef.current, 'light', {
-        // @ts-ignore
-        renderer: 'skia',
+        renderer: secondaryType,
         width,
         height
       });
       option && chart.setOption(option);
-      onSkiaInit?.(chart);
+      cleanup = onSkiaInit?.(chart);
     }
-    return () => chart?.dispose();
+    return () => {
+      if (typeof cleanup === 'function') cleanup();
+      chart?.dispose();
+    };
   }, [option, width, height]);
 
   return (
@@ -154,18 +161,18 @@ export default function EchartsPage({ option, width: requestedWidth, height = E_
       <View className='charts-container'>
         <View className='charts-render'>
           <View className='charts-indicator' />
-          <Text className='charts-label'>React Native SVG</Text>
+          <Text className='charts-label'>{rendererPlatform} SVG</Text>
           <Text className='charts-tag'>SVG</Text>
         </View>
-        <SvgComponent ref={svgRef} />
+        <SvgChart ref={svgRef} />
       </View>
       <View className='charts-container'>
         <View className='charts-render'>
           <View className='charts-indicator' style={{backgroundColor: '#12816e'}} />
-          <Text className='charts-label'>React Native Skia</Text>
-          <Text className='charts-tag' style={{color: '#066b5f', backgroundColor: '#e3f8f2'}}>Skia</Text>
+          <Text className='charts-label'>{rendererPlatform} {secondaryLabel}</Text>
+          <Text className='charts-tag' style={{color: '#066b5f', backgroundColor: '#e3f8f2'}}>{secondaryLabel}</Text>
         </View>
-        <SkiaComponent useRNGH ref={skiaRef} />
+        <SecondaryChart useRNGH ref={skiaRef} />
       </View>
     </View>
   );

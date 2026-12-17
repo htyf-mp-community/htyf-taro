@@ -8,7 +8,7 @@ const cli = require.resolve('@react-native-community/cli/build/bin.js')
 const projectRoot = path.resolve(__dirname, '..')
 const bundlePath = path.join(projectRoot, 'dist', platform, 'index.bundle')
 fs.rmSync(bundlePath, { force: true })
-const result = spawnSync(process.execPath, [cli, 'bundle', '--platform', platform, '--dev', 'false', '--entry-file', 'index.js', '--bundle-output', bundlePath, '--assets-dest', `dist/${platform}`, '--reset-cache'], { cwd: projectRoot, stdio: 'inherit', env: { ...process.env, TARO_ENV: 'htyf', NODE_ENV: 'production' } })
+const result = spawnSync(process.execPath, [cli, 'bundle', '--platform', platform, '--dev', 'false', '--entry-file', 'index.js', '--bundle-output', bundlePath, '--assets-dest', `dist/${platform}`, '--reset-cache'], { cwd: projectRoot, stdio: 'inherit', env: { ...process.env, TARO_ENV: 'htyf', HTYF_STANDALONE: '1', NODE_ENV: 'production' } })
 if (result.error) throw result.error
 if (result.status !== 0) process.exit(result.status ?? 1)
 if (!fs.existsSync(bundlePath) || fs.statSync(bundlePath).size === 0) {

@@ -1,0 +1,24 @@
+// These demo styles rely on RN View's flex column and border-box defaults.
+// Keep the reset local to the directory, example panels and chart pages.
+:is(.kit-page, .demo, .contain, .charts-render),
+:is(.kit-page, .demo, .contain) taro-view-core {
+  display: flex;
+  box-sizing: border-box;
+  min-width: 0;
+}
+:where(.kit-page, .demo, .kit-page taro-view-core, .demo taro-view-core) {
+  flex-direction: column;
+}
+:is(.kit-page, .demo) taro-text-core {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kit-hero > :not(.kit-art, .kit-sky) {
+  position: relative;
+  max-width: 65%;
+}
+.kit-sky, .kit-art { pointer-events: none; }
+.demo-filters { flex-wrap: wrap; }
+.contain { height: 100vh; height: 100dvh; }
+.contain-left__text { display: block; }
+.contain-left, .contain-right { height: 100%; box-sizing: border-box; }

@@ -118,6 +118,7 @@ export default async (env = {}) => {
     plugins: [
       // 注入全局常量（appid、版本、构建时间）
       new webpack.DefinePlugin({
+        'process.env.HTYF_STANDALONE': JSON.stringify(process.env.HTYF_STANDALONE || ''),
         __APP_DEFINE_APPID__: `"${appid}"`,
         __APP_DEFINE_VERSION__: `"${version}"`,
         __APP_DEFINE_BUILD_TIME__: `"${time}"`,

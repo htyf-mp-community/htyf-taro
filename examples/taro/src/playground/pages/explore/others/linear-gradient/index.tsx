@@ -1,7 +1,7 @@
 import { Component } from 'react'
 import { View, Text, Button, Slider } from '@tarojs/components'
 import Insignia from '../../../components/insignia/insignia'
-import LinearGradient from 'react-native-linear-gradient'
+import LinearGradient from './Gradient'
 
 import './index.scss'
 

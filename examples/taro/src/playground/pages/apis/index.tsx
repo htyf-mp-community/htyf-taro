@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { View, Text } from '@tarojs/components'
-import { Library } from '../demos'
+import { Library } from '../demos/Library'
 import TabEvents from '../demos/TabEvents'
 import TabBarApis from '../components/tabBarApis/tabBarApis'
 import NavigationBarApis from '../components/navigationBarApis/navigationBarApis'

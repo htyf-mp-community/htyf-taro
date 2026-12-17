@@ -31,7 +31,7 @@ module.exports = async function checkPlatform(folder, load, { externalExamples, 
       throw Error('Unexpected call to ' + name)
     }
   }
-  const imports = { '@tarojs/taro': { default: taro }, 'react-native': { Platform: { OS: 'ios' } } }
+  const imports = { '@tarojs/taro': { default: taro }, '../../../platform/screen': { environment: { platform: 'ios', renderer: 'React Native' } } }
   const file = name => path.join(folder, 'platform', name + '.htyf.ts')
   const host = load(file('host'), imports)
   assert.deepEqual(Object.keys(host.platformMethods).sort(), names.sort())

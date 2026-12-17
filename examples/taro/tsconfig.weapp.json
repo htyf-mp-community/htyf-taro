@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.playground.json",
+  "compilerOptions": {
+    "moduleSuffixes": [".weapp", ""]
+  },
+  "exclude": [
+    "src/playground/pages/explore/charts/echarts.tsx",
+    "src/playground/pages/explore/charts/OriginalSvg.tsx",
+    "src/playground/pages/explore/charts/pages/template.tsx"
+  ]
+}

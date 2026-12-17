@@ -1,132 +1,7 @@
-import * as echarts from 'echarts/core';
-import {
-  BarChart,
-  // 系列类型的定义后缀都为 SeriesOption
-  BarSeriesOption,
-  BoxplotChart,
-  CandlestickChart,
-  CustomChart,
-  EffectScatterChart,
-  FunnelChart,
-  GaugeChart,
-  GraphChart,
-  HeatmapChart,
-  LineChart,
-  LineSeriesOption,
-  MapChart,
-  ParallelChart,
-  PictorialBarChart,
-  PieChart,
-  RadarChart,
-  SankeyChart,
-  ScatterChart,
-  SunburstChart,
-  ThemeRiverChart,
-  TreeChart,
-  TreemapChart
-} from 'echarts/charts';
-import {
-  TitleComponent,
-  // 组件类型的定义后缀都为 ComponentOption
-  TitleComponentOption,
-  TooltipComponent,
-  TooltipComponentOption,
-  GridComponent,
-  GridComponentOption,
-  // 数据集组件
-  DatasetComponent,
-  DatasetComponentOption,
-  // 内置数据转换器组件 (filter, sort)
-  TransformComponent,
-  LegendComponent,
-  VisualMapComponent,
-  ToolboxComponent,
-  DataZoomComponent,
-  GraphicComponent,
-  PolarComponent,
-  TimelineComponent,
-  BrushComponent,
-  MarkLineComponent,
-  MarkAreaComponent,
-  MarkPointComponent,
-  SingleAxisComponent,
-  ParallelComponent,
-  CalendarComponent
-} from 'echarts/components';
-import { LabelLayout, UniversalTransition } from 'echarts/features';
-import { useEffect, useRef } from 'react';
-import { SVGRenderer, SkiaRenderer, SkiaChart as SkiaComponent, SvgChart as SvgComponent } from '@wuba/react-native-echarts';
-import { Text, View } from '@tarojs/components';
+import { View } from '@tarojs/components';
+import Chart from '../../echarts';
 import '../style.scss';
 
-// 通过 ComposeOption 来组合出一个只有必须组件和图表的 Option 类型
-type ECOption = echarts.ComposeOption<
-  | BarSeriesOption
-  | LineSeriesOption
-  | TitleComponentOption
-  | TooltipComponentOption
-  | GridComponentOption
-  | DatasetComponentOption
->;
-
-// 注册必须的组件
-echarts.use([
-  TitleComponent,
-  TooltipComponent,
-  GridComponent,
-  DatasetComponent,
-  TransformComponent,
-  DataZoomComponent,
-  ToolboxComponent,
-  GraphicComponent,
-  PolarComponent,
-  VisualMapComponent,
-  TimelineComponent,
-  BrushComponent,
-  ParallelComponent,
-  CalendarComponent,
-  DatasetComponent,
-  CustomChart,
-  DataZoomComponent,
-  ThemeRiverChart,
-  PictorialBarChart,
-  GaugeChart,
-  FunnelChart,
-  SankeyChart,
-  ParallelChart,
-  SunburstChart,
-  TreeChart,
-  TreemapChart,
-  GraphChart,
-  BoxplotChart,
-  RadarChart,
-  CandlestickChart,
-  BarChart,
-  LineChart,
-  HeatmapChart,
-  EffectScatterChart,
-  ScatterChart,
-  MapChart,
-  PieChart,
-  LabelLayout,
-  UniversalTransition,
-  SVGRenderer,
-  SkiaRenderer,
-  LegendComponent,
-  MarkLineComponent,
-  MarkPointComponent,
-  MarkAreaComponent,
-  SingleAxisComponent,
-]);
-
-const E_HEIGHT = 320;
-const E_WIDTH = 320;
-const blockStyle: any = {
-  marginBottom: 20
-};
-///////////////////////////////////////////////////////////////////////////
-// Simplex and perlin noise helper from https://github.com/josephg/noisejs
-///////////////////////////////////////////////////////////////////////////
 function getNoiseHelper() {
   class Grad {
     x: number;
@@ -480,221 +355,100 @@ function getNoiseHelper() {
 https://echarts.apache.org/examples/zh/editor.html?c=graphic-wave-animation
  */
 
+function init(chart) {
+  const app = {} as any;
+
+  let noise = getNoiseHelper();
+  let config = (app.config = {
+    frequency: 500,
+    offsetX: 0,
+    offsetY: 100,
+    minSize: 5,
+    maxSize: 22,
+    duration: 4000,
+    color0: '#fff',
+    color1: '#000',
+    backgroundColor: '#fff',
+    onChange() {
+      chart.setOption({
+        backgroundColor: config.backgroundColor,
+        graphic: {
+          elements: createElements()
+        }
+      });
+    }
+  });
+  noise.seed(Math.random());
+  function createElements() {
+    const elements = [] as any;
+    for (let x = 20; x < chart.getWidth(); x += 40) {
+      for (let y = 20; y < chart.getHeight(); y += 40) {
+        const rand = noise.perlin2(
+          x / config.frequency + config.offsetX,
+          y / config.frequency + config.offsetY
+        );
+        elements.push({
+          type: 'circle',
+          x,
+          y,
+          style: {
+            fill: config.color1
+          },
+          shape: {
+            r: config.maxSize
+          },
+          keyframeAnimation: {
+            duration: config.duration,
+            loop: true,
+            delay: (rand - 1) * 4000,
+            keyframes: [
+              {
+                percent: 0.5,
+                easing: 'sinusoidalInOut',
+                style: {
+                  fill: config.color0
+                },
+                scaleX: config.minSize / config.maxSize,
+                scaleY: config.minSize / config.maxSize
+              },
+              {
+                percent: 1,
+                easing: 'sinusoidalInOut',
+                style: {
+                  fill: config.color1
+                },
+                scaleX: 1,
+                scaleY: 1
+              }
+            ]
+          }
+        });
+      }
+    }
+    return elements;
+  }
+  const option = {
+    backgroundColor: config.backgroundColor,
+    graphic: {
+      elements: createElements()
+    }
+  };
+  app.configParameters = {
+    frequency: { min: 10, max: 1000 },
+    offsetX: { min: 0, max: 1000 },
+    offsetY: { min: 0, max: 1000 },
+    minSize: { min: 0, max: 100 },
+    maxSize: { min: 0, max: 100 },
+    duration: { min: 100, max: 100000 }
+  };
+  chart.setOption(option);
+}
+
 export default function GraphicWaveAnimation() {
-  const svgRef = useRef<any>(null);
-  const skiaRef = useRef<any>(null);
-
-  useEffect(() => {
-    let chart;
-    if (svgRef.current) {
-      // @ts-ignore
-      chart = echarts.init(svgRef.current, 'light', {
-        renderer: 'svg',
-        width: E_WIDTH,
-        height: E_HEIGHT
-      });
-
-      const app = {} as any;
-
-      let noise = getNoiseHelper();
-      let config = (app.config = {
-        frequency: 500,
-        offsetX: 0,
-        offsetY: 100,
-        minSize: 5,
-        maxSize: 22,
-        duration: 4000,
-        color0: '#fff',
-        color1: '#000',
-        backgroundColor: '#fff',
-        onChange() {
-          chart.setOption({
-            backgroundColor: config.backgroundColor,
-            graphic: {
-              elements: createElements()
-            }
-          });
-        }
-      });
-      noise.seed(Math.random());
-      function createElements() {
-        const elements = [] as any;
-        for (let x = 20; x < chart.getWidth(); x += 40) {
-          for (let y = 20; y < chart.getHeight(); y += 40) {
-            const rand = noise.perlin2(
-              x / config.frequency + config.offsetX,
-              y / config.frequency + config.offsetY
-            );
-            elements.push({
-              type: 'circle',
-              x,
-              y,
-              style: {
-                fill: config.color1
-              },
-              shape: {
-                r: config.maxSize
-              },
-              keyframeAnimation: {
-                duration: config.duration,
-                loop: true,
-                delay: (rand - 1) * 4000,
-                keyframes: [
-                  {
-                    percent: 0.5,
-                    easing: 'sinusoidalInOut',
-                    style: {
-                      fill: config.color0
-                    },
-                    scaleX: config.minSize / config.maxSize,
-                    scaleY: config.minSize / config.maxSize
-                  },
-                  {
-                    percent: 1,
-                    easing: 'sinusoidalInOut',
-                    style: {
-                      fill: config.color1
-                    },
-                    scaleX: 1,
-                    scaleY: 1
-                  }
-                ]
-              }
-            });
-          }
-        }
-        return elements;
-      }
-      const option = {
-        backgroundColor: config.backgroundColor,
-        graphic: {
-          elements: createElements()
-        }
-      };
-      app.configParameters = {
-        frequency: { min: 10, max: 1000 },
-        offsetX: { min: 0, max: 1000 },
-        offsetY: { min: 0, max: 1000 },
-        minSize: { min: 0, max: 100 },
-        maxSize: { min: 0, max: 100 },
-        duration: { min: 100, max: 100000 }
-      };
-      chart.setOption(option);
-    }
-    return () => chart?.dispose();
-  }, []);
-
-  useEffect(() => {
-    let chart;
-    if (skiaRef.current) {
-      // @ts-ignore
-      chart = echarts.init(skiaRef.current, 'light', {
-        // @ts-ignore
-        renderer: 'skia',
-        width: E_WIDTH,
-        height: E_HEIGHT
-      });
-      const app = {} as any;
-
-      let noise = getNoiseHelper();
-      let config = (app.config = {
-        frequency: 500,
-        offsetX: 0,
-        offsetY: 100,
-        minSize: 5,
-        maxSize: 22,
-        duration: 4000,
-        color0: '#fff',
-        color1: '#000',
-        backgroundColor: '#fff',
-        onChange() {
-          chart.setOption({
-            backgroundColor: config.backgroundColor,
-            graphic: {
-              elements: createElements()
-            }
-          });
-        }
-      });
-      noise.seed(Math.random());
-      function createElements() {
-        const elements = [] as any;
-        for (let x = 20; x < chart.getWidth(); x += 40) {
-          for (let y = 20; y < chart.getHeight(); y += 40) {
-            const rand = noise.perlin2(
-              x / config.frequency + config.offsetX,
-              y / config.frequency + config.offsetY
-            );
-            elements.push({
-              type: 'circle',
-              x,
-              y,
-              style: {
-                fill: config.color1
-              },
-              shape: {
-                r: config.maxSize
-              },
-              keyframeAnimation: {
-                duration: config.duration,
-                loop: true,
-                delay: (rand - 1) * 4000,
-                keyframes: [
-                  {
-                    percent: 0.5,
-                    easing: 'sinusoidalInOut',
-                    style: {
-                      fill: config.color0
-                    },
-                    scaleX: config.minSize / config.maxSize,
-                    scaleY: config.minSize / config.maxSize
-                  },
-                  {
-                    percent: 1,
-                    easing: 'sinusoidalInOut',
-                    style: {
-                      fill: config.color1
-                    },
-                    scaleX: 1,
-                    scaleY: 1
-                  }
-                ]
-              }
-            });
-          }
-        }
-        return elements;
-      }
-      const option = {
-        backgroundColor: config.backgroundColor,
-        graphic: {
-          elements: createElements()
-        }
-      };
-      app.configParameters = {
-        frequency: { min: 10, max: 1000 },
-        offsetX: { min: 0, max: 1000 },
-        offsetY: { min: 0, max: 1000 },
-        minSize: { min: 0, max: 100 },
-        maxSize: { min: 0, max: 100 },
-        duration: { min: 100, max: 100000 }
-      };
-      chart.setOption(option);
-    }
-    return () => chart?.dispose();
-  }, []);
-
-  return (
-    <View>
-      <View className="header">Wave Animation</View>
-      <View className="body">
-        <View style={blockStyle}>
-          <SvgComponent ref={svgRef}></SvgComponent>
-        </View>
-        <View style={blockStyle}>
-          <SkiaComponent ref={skiaRef} />
-        </View>
-      </View>
+  return <View>
+    <View className="header">Wave Animation</View>
+    <View className="body">
+      <Chart width={320} height={320} onSVGInit={init} onSkiaInit={init} />
     </View>
-  );
+  </View>;
 }

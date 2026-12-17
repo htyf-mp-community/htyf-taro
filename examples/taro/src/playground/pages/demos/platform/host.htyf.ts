@@ -1,5 +1,5 @@
 import Taro from '@tarojs/taro'
-import { Platform } from 'react-native'
+import { environment } from '../../../platform/screen'
 
 // Explicit bindings keep the public surface auditable. A method can exist while
 // its host implementation is unavailable for this mini program.
@@ -42,7 +42,7 @@ export function checkVision() {
 
 export function renderer() {
   const method = resolveMethod('getRenderer')
-  return { env: Taro.getEnv(), platform: Platform.OS, renderer: method ? method.call() : 'React Native' }
+  return { env: Taro.getEnv(), platform: environment.platform, renderer: method ? method.call() : environment.renderer }
 }
 
 export function benchmark() {

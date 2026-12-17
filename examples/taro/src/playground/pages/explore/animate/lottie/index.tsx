@@ -2,7 +2,7 @@ import { Component } from 'react'
 import { View } from '@tarojs/components'
 import Insignia from '../../../components/insignia/insignia'
 import './index.scss'
-import LottieView from 'lottie-react-native'
+import LottieView from './Player'
 type LottieViewType = LottieView
 import lottieData1 from './animation1.json'
 import lottieData2 from './animation2.json'

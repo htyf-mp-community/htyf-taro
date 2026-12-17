@@ -1,6 +1,6 @@
 import { setNavigationBarTitle } from '@tarojs/taro';
 import { View } from '@tarojs/components';
-import { SkiaChart as SkiaComponent } from '@wuba/react-native-echarts';
+import OriginalSvg from '../../OriginalSvg';
 import { useCallback, useEffect } from 'react';
 import * as echarts from 'echarts/core';
 import Chart from '../../echarts';
@@ -89,7 +89,7 @@ export default function Index() {
       <View className="body">
         <Chart option={{}} onSVGInit={onInit} onSkiaInit={onInit} />
       </View>
-      <SkiaComponent svg={svg} width={600} height={600} />
+      <OriginalSvg svg={svg} width={600} height={600} />
     </View>
   );
 }

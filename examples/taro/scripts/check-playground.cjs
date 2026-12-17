@@ -252,7 +252,7 @@ async function checkDemos() {
   const parse = file => ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true)
   const catalog = loadSource(path.join(folder, 'catalog.ts'))
   const platforms = loadSource(path.join(folder, 'platforms.ts'))
-  const { matches, matchingMethods, search, destination } = loadSource(path.join(folder, 'index.tsx'), {
+  const { matches, matchingMethods, search, destination } = loadSource(path.join(folder, 'Library.tsx'), {
     './catalog': catalog, './platforms': platforms
   })
   const platformRows = Object.keys(platforms.externalExamples)

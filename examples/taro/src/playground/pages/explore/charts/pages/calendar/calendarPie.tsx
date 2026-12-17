@@ -1,7 +1,7 @@
 import * as echarts from 'echarts/core';
 import { setNavigationBarTitle } from '@tarojs/taro';
 import { useEffect } from 'react';
-import { useWindowDimensions } from 'react-native';
+import { useWindowDimensions } from '../../../../../platform/screen';
 import Chart from '../../echarts';
 import '../style.scss';
 /**

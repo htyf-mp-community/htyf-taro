@@ -28,6 +28,9 @@ export default defineConfig<'webpack5'>(async (merge, { command, mode }) => {
     'react': resolvePkgDir('react-18'),
     '@/*': path.join(__dirname, '../src/*'),
   }
+  const weapp = process.env.TARO_ENV === 'weapp'
+  if (weapp) require('../scripts/lab/prepare-workers.cjs')()
+  if (weapp || process.env.TARO_ENV === 'h5') require('../scripts/lab/prepare-clip.cjs')()
   // @ts-ignore
   if (process.env.TARO_ENV === 'rn' || process.env.TARO_ENV === 'htyf') {
     require('../scripts/lab/prepare-clip.cjs')()
@@ -51,16 +54,16 @@ export default defineConfig<'webpack5'>(async (merge, { command, mode }) => {
       828: 1.81 / 2
     },
     sourceRoot: 'src',
-    outputRoot: 'dist',
+    outputRoot: process.env.TARO_ENV === 'h5' ? 'dist/h5' : weapp ? 'dist/weapp' : 'dist',
     plugins: [
       "@tarojs/plugin-generator",
+      ...(weapp ? [path.join(__dirname, 'pages.weapp.cjs')] : []),
       '@htyf-mp/taro-plugin-platform'
     ],
     defineConstants: {
     },
     copy: {
-      patterns: [
-      ],
+      patterns: weapp ? [{ from: 'build/weapp-workers', to: 'dist/weapp/workers' }] : [],
       options: {
       }
     },
@@ -91,19 +94,42 @@ export default defineConfig<'webpack5'>(async (merge, { command, mode }) => {
         }
       },
       webpackChain(chain) {
+        if (weapp) {
+          // Two examples in separate subpackages use this large local SVG.
+          // Keep it in those pages instead of loading it on every app launch.
+          const split = chain.optimization.get('splitChunks')
+          split.cacheGroups.common.test = mod => !/[\\/]assets[\\/]iceland\.ts$/.test(mod.resource || '')
+          chain.optimization.splitChunks(split)
+          chain.module.rule('weapp-lottie').test(/[\\/]lottie-miniprogram[\\/]miniprogram_dist[\\/]index\.js$/)
+            .enforce('pre').use('local-xhr').loader(path.join(__dirname, 'lottie.weapp.cjs'))
+          chain.module.rule('weapp-map').test(/[\\/]charts[\\/]pages[\\/]assets[\\/]sicily\.ts$/)
+            .enforce('pre').use('vector-map').loader(path.join(__dirname, 'map.weapp.cjs'))
+          chain.plugin('providerPlugin').tap(([globals]) => {
+            // Injecting the runtime's own RAF exports into its initializer creates a cycle.
+            delete globals.requestAnimationFrame
+            delete globals.cancelAnimationFrame
+            globals.DOMParser = ['@xmldom/xmldom', 'DOMParser']
+            return [globals]
+          })
+        }
         chain.resolve.plugin('tsconfig-paths').use(TsconfigPathsPlugin)
       }
     },
     h5: {
+      devServer: {
+        open: false,
+        host: '127.0.0.1',
+        client: { overlay: { errors: true, warnings: false } }
+      },
       publicPath: '/',
       staticDirectory: 'static',
       output: {
-        filename: 'js/[name].[hash:8].js',
+        filename: 'js/[name].[fullhash:8].js',
         chunkFilename: 'js/[name].[chunkhash:8].js'
       },
       miniCssExtractPluginOption: {
         ignoreOrder: true,
-        filename: 'css/[name].[hash].css',
+        filename: 'css/[name].[fullhash].css',
         chunkFilename: 'css/[name].[chunkhash].css'
       },
       postcss: {
@@ -120,6 +146,10 @@ export default defineConfig<'webpack5'>(async (merge, { command, mode }) => {
         }
       },
       webpackChain(chain) {
+        chain.entry('app').add(path.join(projectRoot, 'src/layout.h5.scss'))
+        // The chart pages are lazy routes. Share ECharts and zrender across them.
+        const split = chain.optimization.get('splitChunks')
+        chain.optimization.splitChunks({ ...split, chunks: 'all' })
         chain.resolve.plugin('tsconfig-paths').use(TsconfigPathsPlugin)
       }
     },

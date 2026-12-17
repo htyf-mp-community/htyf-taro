@@ -148,6 +148,9 @@ importers:
       '@wuba/react-native-echarts':
         specifier: 2.0.0
         version: 2.0.0(patch_hash=01eb0d25f22149684067a5c067b252a8f417c292393e03b6527a2c7e7930e0c8)(@shopify/react-native-skia@2.14.0(5c0f142d3e6d9ec1106513cdc890378d))(echarts@5.4.3)(react-native-gesture-handler@3.5.1(react-native@0.88.2(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@5.7.3))(@react-native/metro-config@0.88.2(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.1))(react@19.3.1))(react-native-svg@15.16.2(react-native@0.88.2(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@5.7.3))(@react-native/metro-config@0.88.2(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.1))(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@5.7.3))(@react-native/metro-config@0.88.2(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.1))(react@19.3.1)(zrender@5.4.4)
+      '@xmldom/xmldom':
+        specifier: 0.8.13
+        version: 0.8.13
       d3-hierarchy:
         specifier: 3.1.2
         version: 3.1.2
@@ -208,9 +211,15 @@ importers:
       jest-expo:
         specifier: 58.0.13
         version: 58.0.13(@babel/core@7.29.7)(@react-native/jest-preset@0.88.2(@babel/core@7.29.7)(react@19.3.1))(@types/react@19.3.0)(expo@58.1.2)(jest@29.7.0(@types/node@18.19.130))(react-native@0.88.2(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@5.7.3))(@react-native/metro-config@0.88.2(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.1))(react@19.3.1)
+      lottie-miniprogram:
+        specifier: 1.0.12
+        version: 1.0.12
       lottie-react-native:
         specifier: 7.5.2
         version: 7.5.2(react-native@0.88.2(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@5.7.3))(@react-native/metro-config@0.88.2(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.1))(react@19.3.1)
+      lottie-web:
+        specifier: 5.13.0
+        version: 5.13.0
       mock-socket:
         specifier: 7.1.0
         version: 7.1.0
@@ -359,6 +368,9 @@ importers:
       concurrently:
         specifier: ^10.0.4
         version: 10.0.5
+      cross-env:
+        specifier: ^7.0.3
+        version: 7.0.3
       eslint:
         specifier: 10.9.1
         version: 10.9.1(jiti@2.7.0)
@@ -395,6 +407,9 @@ importers:
       tsconfig-paths-webpack-plugin:
         specifier: 4.1.0
         version: 4.1.0
+      svgo:
+        specifier: 3.3.4
+        version: 3.3.4
       typescript:
         specifier: 5.7.3
         version: 5.7.3
@@ -10615,6 +10630,9 @@ packages:
     resolution: {integrity: sha512-lyuxPGr/Wfhrlem2CL/UcnUc1zcqKAImBDzukY7Y5F/yQiNdko6+fRLevlw1HgMySw7f611UIY408EtxRSoK3Q==}
     hasBin: true
 
+  lottie-miniprogram@1.0.12:
+    resolution: {integrity: sha512-2ITtXAyeDXbftvYYe5w0ayl8jTV8laylWMCdJofpka1q205NkjRNj7kX+iIZZ/YjKh1f8plWxb9gSFHkC7BLUQ==}
+
   lottie-react-native@7.5.2:
     resolution: {integrity: sha512-PE6SJLCX/6uPci9iCjhQ2UqJ7HbmM1XU+zTJRSWXAot+u8E0H2RBrDgx98kHRWAqM7YBhncpimHdZmdGROoT8A==}
     peerDependencies:
@@ -10627,6 +10645,9 @@ packages:
         optional: true
       react-native-windows:
         optional: true
+
+  lottie-web@5.13.0:
+    resolution: {integrity: sha512-+gfBXl6sxXMPe8tKQm7qzLnUy5DUPJPKIyRHwtpCpyUEYjHYRJC/5gjUvdkuO2c3JllrPtHXH5UJJK8LRYl5yQ==}
 
   loupe@3.2.1:
     resolution: {integrity: sha512-CdzqowRJCeLU72bHvWqwRBBlLcMEtIvGrlvef74kMnV2AolS9Y8xUv1I0U/MNAWMhBlKIoyuEgoJ0t/bbwHbLQ==}
@@ -30359,10 +30380,14 @@ snapshots:
     dependencies:
       js-tokens: 4.0.0
 
+  lottie-miniprogram@1.0.12: {}
+
   lottie-react-native@7.5.2(react-native@0.88.2(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@5.7.3))(@react-native/metro-config@0.88.2(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.1))(react@19.3.1):
     dependencies:
       react: 19.3.1
       react-native: 0.88.2(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@5.7.3))(@react-native/metro-config@0.88.2(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.1)
+
+  lottie-web@5.13.0: {}
 
   loupe@3.2.1: {}
 

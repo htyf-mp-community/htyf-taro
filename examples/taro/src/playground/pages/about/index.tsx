@@ -19,7 +19,7 @@ import './index.scss';
 
 const { version: playgroundVersion, platform } = Taro.getSystemInfoSync()
 // @ts-ignore
-const isHermes = !!global.HermesInternal;
+const isHermes = typeof global !== 'undefined' && !!global.HermesInternal;
 
 const linkPrivacy = {
   name: '隐私政策',
@@ -109,14 +109,14 @@ export default class Index extends Component<any, any> {
   render() {
     return (
       <View className='kit-page'>
-        <Hero title='关于示例' subtitle='Taro · React Native' symbol='info' />
+        <Hero title='关于示例' subtitle={isWeb ? 'Taro · Web' : isRN ? 'Taro · React Native' : 'Taro · 微信小程序'} symbol='info' />
         <Section title='当前环境' />
         <View className='kit-card'>
           <MenuRow icon='device' tone={1} title={'Taro ' + dependencies['@tarojs/taro']} last
-            subtitle={'React Native ' + rnVersion.version + (isHermes ? ' · Hermes' : '')}
+            subtitle={!isRN ? (isWeb ? 'Web · ' : '微信小程序 · ') + platform : 'React Native ' + rnVersion.version + (isHermes ? ' · Hermes' : '')}
             onClick={() => Taro.navigateTo({ url: '/playground/pages/about/dep' })} />
         </View>
-        <Text className='kit-detail'>红糖适配器 {adapter.version} · 宿主 {playgroundVersion} · {platform}</Text>
+        {isRN && <Text className='kit-detail'>红糖适配器 {adapter.version} · 宿主 {playgroundVersion} · {platform}</Text>}
         <List
           title='Taro Playground 原版'
           data={versionList.map(item => {

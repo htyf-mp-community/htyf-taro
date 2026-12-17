@@ -1,0 +1,21 @@
+page { background: #f3f6fb; }
+.kit-page, .kit-page view, .demo, .demo view, .contain, .contain view {
+  display: flex;
+  box-sizing: border-box;
+  min-width: 0;
+}
+.kit-page, .demo { flex-direction: column; }
+.kit-page view, .demo view { flex-direction: column; }
+.kit-page .kit-eyebrow, .kit-page .kit-section, .kit-page .kit-row,
+.kit-page .kit-copy, .kit-page .kit-grid, .kit-page .kit-between,
+.kit-page .kit-find, .kit-page .kit-devices, .kit-page .demo-entry,
+.kit-page .demo-row, .kit-page .library-heading, .kit-page .library-section,
+.kit-page .demo-group-heading, .kit-page .demo-probe, .demo .demo-head,
+.demo .topic-toggle, .demo .demo-run-row, .demo .demo-result-heading, .demo .demo-controls,
+.kit-page .demo-filters, .kit-page .demo-search { flex-direction: row; }
+.kit-hero > text, .kit-eyebrow { position: relative; max-width: 65%; }
+.kit-heading, .kit-caption { display: block; }
+.demo-filters { flex-wrap: wrap; }
+.contain { height: 100vh; }
+.contain-left, .contain-right { height: 100%; }
+.contain-left__text { display: block; }

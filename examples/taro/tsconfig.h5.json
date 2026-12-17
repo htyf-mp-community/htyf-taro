@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.playground.json",
+  "compilerOptions": {
+    "moduleSuffixes": [".h5", ""]
+  }
+}

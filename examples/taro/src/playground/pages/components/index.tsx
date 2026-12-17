@@ -1,5 +1,5 @@
 import { View } from '@tarojs/components'
-import { Library } from '../demos'
+import { Library } from '../demos/Library'
 import TabEvents from '../demos/TabEvents'
 import '../demos/design.scss'
 

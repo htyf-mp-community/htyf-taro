@@ -1231,7 +1231,7 @@ export default function Entry() {
           <View
             key={item.title}
             className="contain-right__text"
-            onClick={() => navigateTo({ url: item.url })}
+            onClick={() => navigateTo({ url: process.env.TARO_ENV === 'weapp' ? '/' + item.url : item.url })}
           >
             <Text className='chart-name'>{item.title}</Text>
             {item?.state ? <Icon size={14} type="warn" /> : <Glyph name='next' size={13} color='#8191ac' />}

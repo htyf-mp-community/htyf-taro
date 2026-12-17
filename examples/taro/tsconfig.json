@@ -5,6 +5,7 @@
     "removeComments": false,
     "preserveConstEnums": true,
     "moduleResolution": "node",
+    "moduleSuffixes": [".htyf", ""],
     "experimentalDecorators": true,
     "noImplicitAny": false,
     "allowSyntheticDefaultImports": true,

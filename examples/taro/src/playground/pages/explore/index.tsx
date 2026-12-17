@@ -78,7 +78,7 @@ const playList = [
   }
 ];
 
-if(isRN) {
+if (isRN || isWeb || process.env.TARO_ENV === 'weapp') {
   playList.push({
     data: {
       page: '/playground/pages/explore/charts/entry'
@@ -140,7 +140,7 @@ export default function Index() {
         {[...playList].reverse().map(({data, title}, i) => <MenuRow key={title}
           icon={title === 'Echarts' ? 'chart' : 'style'} tone={i === 0 ? 3 : 1}
           title={title === 'Echarts' ? 'ECharts 图表' : title} last={i === playList.length - 1}
-          subtitle={title === 'Echarts' ? '按图表类型对照 SVG 与 Skia' : title === 'Lottie' ? '预览矢量动画的播放效果' : '查看渐变与色彩搭配'}
+          subtitle={title === 'Echarts' ? (process.env.TARO_ENV === 'weapp' ? '微信 Canvas 2D 图表' : isWeb ? '按图表类型对照 SVG 与 Canvas' : '按图表类型对照 SVG 与 Skia') : title === 'Lottie' ? '预览矢量动画的播放效果' : '查看渐变与色彩搭配'}
           onClick={() => navigateTo({url: data.page})} />)}
       </View>
       <List

@@ -55,7 +55,7 @@ import {
 } from 'echarts/components';
 import { LabelLayout, UniversalTransition } from 'echarts/features';
 import { useEffect, useRef } from 'react';
-import { SVGRenderer, SkiaRenderer, SkiaChart as SkiaComponent, SvgChart as SvgComponent } from '@wuba/react-native-echarts';
+import { SVGRenderer, SecondaryRenderer, SecondaryChart, SvgChart, secondaryType } from '../renderers';
 import { Text, View } from '@tarojs/components';
 import './style.scss';
 
@@ -111,7 +111,7 @@ echarts.use([
   LabelLayout,
   UniversalTransition,
   SVGRenderer,
-  SkiaRenderer,
+  SecondaryRenderer,
   LegendComponent,
   MarkLineComponent,
   MarkPointComponent,
@@ -235,8 +235,7 @@ export default function DatasetLink() {
     if (skiaRef.current) {
       // @ts-ignore
       chart = echarts.init(skiaRef.current, 'light', {
-        // @ts-expect-error Wuba 注册的 Skia 渲染器不在 ECharts 内置 RendererType 中。
-        renderer: 'skia',
+        renderer: secondaryType,
         width: E_WIDTH,
         height: E_HEIGHT
       });
@@ -270,10 +269,10 @@ export default function DatasetLink() {
       <View className="header">柱状图排序</View>
       <View className="body">
         <View style={blockStyle}>
-          <SvgComponent ref={svgRef}></SvgComponent>
+          <SvgChart ref={svgRef}></SvgChart>
         </View>
         <View style={blockStyle}>
-          <SkiaComponent ref={skiaRef} />
+          <SecondaryChart ref={skiaRef} />
         </View>
       </View>
     </View>
