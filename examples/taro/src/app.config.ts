@@ -5,9 +5,10 @@ import { tabs } from './playground/tabs'
 export default {
   pages: playgroundPages,
   workers: { path: 'workers', isSubpackage: true },
-  requiredPrivateInfos: ['choosePoi', 'getLocation', 'onLocationChange', 'startLocationUpdate'],
+  requiredPrivateInfos: ['chooseLocation', 'getFuzzyLocation', 'choosePoi', 'getLocation', 'onLocationChange', 'startLocationUpdate'],
   subPackages: [{ root: 'catalog', pages: [] }],
   window: { navigationBarTitleText: 'Taro Playground', navigationBarBackgroundColor: '#ffffff', navigationBarTextStyle: 'black', backgroundTextStyle: 'light' },
-  tabBar: { custom: false, color: '#333333', selectedColor: '#6190E8', list: tabs },
-  htyf: { useNativeStack: true }
+  tabBar: { custom: false, color: '#52627c', selectedColor: '#3159cf', list: tabs },
+  // 连续从分享入口切页时，iOS 的原生导航栏可能阻塞无障碍快照。
+  htyf: { useNativeStack: false }
 }

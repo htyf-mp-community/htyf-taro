@@ -167,5 +167,6 @@ it('replaces only the active dialog and ignores delayed privacy approval after t
   act(() => (onAppHide as jest.Mock).mock.calls[1][0]())
   await expect(second).rejects.toMatchObject({ errMsg: /cancel/ })
   await act(async () => { finish() })
-  await waitFor(() => expect(screen.queryByText('选择位置')).toBeNull())
+  // Avoid formatting the whole native tree while the portal is still unmounting.
+  await waitFor(() => expect(screen.queryAllByText('选择位置').length).toBe(0))
 })

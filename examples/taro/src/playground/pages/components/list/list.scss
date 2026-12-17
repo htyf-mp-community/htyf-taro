@@ -3,16 +3,19 @@
 
 .list {
   &-container{
+    border-radius: 28px;
+    overflow: hidden;
     background-color: #ffffff;
   }
   &-header {
     flex-direction: row;
     justify-content: space-between;
-    padding: 15px 30px;
-    line-height: 24px;
+    padding: 36px 4px 18px;
+
     &-text {
-      color: $color-text-paragraph;
-      font-size: 24px;
+      color: #142340;
+      font-size: 34px;
+      font-weight: bold;
     }
   }
 
@@ -32,11 +35,11 @@
       margin-right: 20px;
     }
     &-body {
-      height: 84px;
+      height: 104px;
       flex: 1;
       display: flex;
       flex-direction: row;
-      border-bottom: #e5e5e5 solid 1px;
+      border-bottom: #e7edf5 solid 1px;
       padding-right: 30px;
     }
     &-content {
@@ -44,13 +47,13 @@
       justify-content: center;
     }
     &-title {
-      line-height: 84px;
+      line-height: 104px;
       margin: auto 0;
       font-size: 30px;
       color: $color-text-paragraph;
     }
     &-box {
-      padding: 18px 0;
+      justify-content: center;
     }
     &-info {
       padding: 18px 15px;

@@ -93,3 +93,6 @@ build/
 .swc/
 *.log
 .pnpm-store/
+
+# Base64 sample MP4 for the media examples
+/src/playground/pages/demos/platform/clip.generated.js

@@ -42,7 +42,13 @@ export default function SubscriptionPanel () {
 
   return <View>
     <Text>订阅消息</Text>
-    {!normal && !device ? <Text>登录后可使用宿主为当前小程序启用的订阅服务。</Text> : (
+    {(!normal || !device) && <Text>灰色订阅项需要宿主配置对应模板服务并登录账号。</Text>}
+    {!normal && <Button disabled>订阅模板消息</Button>}
+    {!device && <Button disabled>订阅设备消息</Button>}
+    {!normal && !device ? <>
+      <Button disabled>查询订阅设置</Button>
+      <Button disabled>管理订阅设置</Button>
+    </> : (
       <View>
         <Input placeholder='填写 1 到 3 个模板 ID，用逗号隔开' value={templates} onInput={e => setTemplates(e.detail.value)} />
         {normal && <Button disabled={busy} onClick={() => request('message')}>订阅模板消息</Button>}

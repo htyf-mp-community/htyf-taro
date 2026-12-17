@@ -1,26 +1,41 @@
 import { CanvasNode, bufferedContext, getCanvasNode, installCanvasFiles, type CanvasFiles } from '@htyf-mp/taro-runtime-rn'
 import { PixelRatio } from 'react-native'
+import { hostClient } from '../utils/host'
 import { invoke } from '../utils/result'
 import { files, getFileSystemManager, downloadFile } from './file'
 
 let serial = 0
-let lifetime = { closed: false }
+// The module can outlive its bridge. Bind each bridge (and its nodes) to the
+// generation in which it first requested files, even when appId is unchanged.
+const standalone = {}
+const generations = new WeakMap<object, number>()
+let generation = 0
+
 function fileAccess (): CanvasFiles {
+  const api = hostClient()?.taro ?? standalone
+  const owner = generations.get(api) ?? generation
+  generations.set(api, owner)
+  const closed = () => owner !== generation
+  function check () {
+    if (closed()) throw new Error('file service released')
+  }
+  check()
   const manager = getFileSystemManager()
   const location = files()
-  const session = lifetime
   return {
-    closed: () => session.closed,
+    closed,
     readBase64 (path) {
-      if (session.closed) throw new Error('file service released')
+      check()
       const data = manager.readFileSync(path, 'base64')
       if (typeof data !== 'string') throw new Error('expected encoded file')
       return data
     },
     async read (path) {
+      check()
       let file = path
       if (/^https?:\/\//i.test(file)) {
         const result = await downloadFile({ url: file })
+        check()
         if (result.statusCode < 200 || result.statusCode >= 300) throw new Error('HTTP ' + result.statusCode)
         file = result.tempFilePath
       }
@@ -31,6 +46,7 @@ function fileAccess (): CanvasFiles {
       return new Uint8Array(data)
     },
     save (data, type) {
+      check()
       const uri = location.downloadPath('wxfile://tmp/canvas-' + Date.now() + '-' + (++serial) + '.' + type)
       manager.writeFileSync(uri, new Uint8Array(data).buffer)
       return uri
@@ -38,12 +54,14 @@ function fileAccess (): CanvasFiles {
   }
 }
 export function installCanvas () {
-  const session = { closed: false }
-  lifetime = session
-  const uninstall = installCanvasFiles(fileAccess)
+  let uninstall = installCanvasFiles(fileAccess)
   return () => {
-    session.closed = true
+    // Disposal may run after the host has removed the global client.
+    generation++
     uninstall()
+    // The host reuses this binding without re-evaluating the Taro entry.
+    // Register only the lazy factory, never a released instance's file manager.
+    uninstall = installCanvasFiles(fileAccess)
   }
 }
 type Component = Parameters<typeof getCanvasNode>[1]

@@ -1,14 +1,10 @@
 import { View, Image, Text } from '@tarojs/components'
-import { Fragment } from 'react'
 import { hairlineWidth } from '../../../platform/index'
-import rightPng from "../../../assets/iconpark/right.png"
+import { Glyph } from '../../demos/Artwork.htyf'
 import infoPng from "../../../assets/iconpark/info.png"
 
 import './list.scss'
 
-const Divider = () => {
-  return <View style={{ height: hairlineWidth, backgroundColor: "#e5e5e5" }} />
-}
 
 interface ItemProps {
   image?: string
@@ -39,10 +35,9 @@ export default function List({ data, title, desc, handleClick, handleItemClick, 
       >{desc}
       </Text>
     </View>
-    <Divider />
+    <View className="list-container">
     {data.map(({ image, title, showRightArrow = true, showInfo = false, data }, index) => {
-      return (<Fragment key={index}>
-          <View
+      return (<View key={index}
             hoverClass="list-item-hover"
             hoverStyle={{ backgroundColor: "#fafafa" }}
             className="list-item"
@@ -75,15 +70,12 @@ export default function List({ data, title, desc, handleClick, handleItemClick, 
               }
               {showRightArrow && <View
                 className='list-item-box'
-              ><Image
-                src={rightPng}
-                className='list-item-icon'
-              ></Image></View>}
+              ><Glyph name='next' size={15} color='#8591ae' /></View>}
             </View>
           </View>
-        </Fragment>
+
       )
     })}
-    <Divider />
+    </View>
   </>
 }

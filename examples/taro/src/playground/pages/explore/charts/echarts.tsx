@@ -49,7 +49,7 @@ import { LabelLayout, UniversalTransition } from 'echarts/features';
 import { useEffect, useRef } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { SVGRenderer, SkiaRenderer, SkiaChart as SkiaComponent, SvgChart as SvgComponent } from '@wuba/react-native-echarts';
-import { View } from '@tarojs/components';
+import { Text, View } from '@tarojs/components';
 
 import './echarts.scss';
 
@@ -152,11 +152,19 @@ export default function EchartsPage({ option, width: requestedWidth, height = E_
   return (
     <View>
       <View className='charts-container'>
-        <View className='charts-render'>React Native SVG</View>
+        <View className='charts-render'>
+          <View className='charts-indicator' />
+          <Text className='charts-label'>React Native SVG</Text>
+          <Text className='charts-tag'>SVG</Text>
+        </View>
         <SvgComponent ref={svgRef} />
       </View>
       <View className='charts-container'>
-        <View className='charts-render'>React Native Skia</View>
+        <View className='charts-render'>
+          <View className='charts-indicator' style={{backgroundColor: '#12816e'}} />
+          <Text className='charts-label'>React Native Skia</Text>
+          <Text className='charts-tag' style={{color: '#066b5f', backgroundColor: '#e3f8f2'}}>Skia</Text>
+        </View>
         <SkiaComponent useRNGH ref={skiaRef} />
       </View>
     </View>

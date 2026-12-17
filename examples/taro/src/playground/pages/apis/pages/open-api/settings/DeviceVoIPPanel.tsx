@@ -38,7 +38,9 @@ export default function DeviceVoIPPanel () {
 
   return <View>
     <Text>设备通话授权</Text>
-    {!request && !query && <Text>登录后可使用宿主为当前小程序启用的设备通话服务。</Text>}
+    {(!request || !query) && <Text>灰色操作需要宿主开通设备通话服务、登录账号并绑定设备。</Text>}
+    {!request && <><Button disabled>申请单台设备通话</Button><Button disabled>申请设备组通话</Button></>}
+    {!query && <><Button disabled>查询通话授权</Button><Button disabled>管理设备通话</Button></>}
     {request && <View>
       <Text>授权不会发起通话。拒绝后可在设置中修改。</Text>
       <Input placeholder='设备名称，最多 13 个字符' value={deviceName} onInput={e => setName(e.detail.value)} />

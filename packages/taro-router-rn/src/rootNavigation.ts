@@ -102,15 +102,18 @@ export function navigate (
         throw new Error('use switchTab to open a tabBar page')
       }
       updateCurrentJumpUrl(path)
+      // query-string returns a null-prototype object. The JS stack header
+      // stringifies nested tab params when building the back link.
+      const tabParams = tab ? { screen: pageName, params: { ...params } } : undefined
       if (method === 'navigateTo') {
         nav.dispatch(containerPush(StackActions.push(pageName, params), current?.key))
       } else if (method === 'redirectTo') {
         nav.dispatch(StackActions.replace(pageName, params))
       } else if (method === 'switchTab' && state.routes[0]?.name === 'tabNav') {
         if (state.index > 0) nav.dispatch(programmatic(StackActions.popToTop()))
-        nav.dispatch(CommonActions.navigate('tabNav', { screen: pageName, params }))
+        nav.dispatch(CommonActions.navigate('tabNav', tabParams))
       } else {
-        const route = tab ? { name: 'tabNav', params: { screen: pageName, params } } : { name: pageName, params }
+        const route = tab ? { name: 'tabNav', params: tabParams } : { name: pageName, params }
         nav.dispatch(CommonActions.reset({ index: 0, routes: [route] }))
       }
     }

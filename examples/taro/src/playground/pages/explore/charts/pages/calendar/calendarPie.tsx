@@ -1,6 +1,7 @@
 import * as echarts from 'echarts/core';
 import { setNavigationBarTitle } from '@tarojs/taro';
 import { useEffect } from 'react';
+import { useWindowDimensions } from 'react-native';
 import Chart from '../../echarts';
 import '../style.scss';
 /**
@@ -12,8 +13,11 @@ export default function ClendarPie() {
       title: '日历饼图'
     });
   }, []);
-  const cellSize = [80, 80];
-  const pieRadius = 30;
+  const { width } = useWindowDimensions();
+  // February 2017 spans five rows. Leave room for weekday labels and the legend.
+  const cell = Math.min(48, Math.floor((width - 12) / 7));
+  const cellSize = [cell, cell];
+  const pieRadius = Math.floor(cell / 3);
 
   type DataItem = [string, number];
 
@@ -40,6 +44,7 @@ export default function ClendarPie() {
       coordinateSystem: 'calendar',
       label: {
         formatter: '{c}',
+        fontSize: 9,
         position: 'inside'
       },
       data: [
@@ -53,7 +58,7 @@ export default function ClendarPie() {
     tooltip: {},
     legend: {
       data: ['Work', 'Entertainment', 'Sleep'],
-      bottom: 20
+      bottom: 4
     },
     calendar: {
       top: 'middle',
@@ -65,7 +70,7 @@ export default function ClendarPie() {
         fontSize: 30
       },
       dayLabel: {
-        margin: 20,
+        margin: 10,
         firstDay: 1,
         nameMap: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
       },
@@ -85,8 +90,8 @@ export default function ClendarPie() {
           formatter: function(params) {
             return echarts.time.format(params.value[0], '{dd}', false);
           },
-          offset: [-cellSize[0] / 2 + 10, -cellSize[1] / 2 + 10],
-          fontSize: 15
+          offset: [-cell / 2 + 8, -cell / 2 + 6],
+          fontSize: 10
         },
         data: scatterData
       },
@@ -94,5 +99,5 @@ export default function ClendarPie() {
     ]
   };
 
-  return <Chart option={option} height={500} />;
+  return <Chart option={option} height={cell * 5 + 80} />;
 }

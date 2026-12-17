@@ -12,7 +12,8 @@
     "build": "pnpm run clean && tsc && pnpm run assets",
     "dev": "pnpm run assets && tsc --watch",
     "lint": "eslint src --ext .js,.jsx,.ts,.tsx",
-    "test": "jest --silent --runInBand --watchman=false",
+    "test": "pnpm run test:node && jest --silent --runInBand --watchman=false",
+    "test:node": "tsc && node scripts/build-editor.cjs && node --test tests/*.test.cjs",
     "test:ci": "jest --ci -i --coverage --silent",
     "test:dev": "jest --watch",
     "test:coverage": "jest --coverage"

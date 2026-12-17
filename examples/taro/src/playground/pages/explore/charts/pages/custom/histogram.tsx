@@ -1,61 +1,49 @@
 import { View } from '@tarojs/components';
 import Chart from '../../echarts';
-// import ecStat from 'echarts-stat';
+import ecStat from 'echarts-stat';
 import '../style.scss';
 /**
 https://echarts.apache.org/examples/zh/editor.html?c=bar-histogram
  */
 export default function histogram() {
+  const samples = [
+    [8.3, 143],
+    [8.6, 214],
+    [8.8, 251],
+    [10.5, 26],
+    [10.7, 86],
+    [10.8, 93],
+    [11.0, 176],
+    [11.0, 39],
+    [11.1, 221],
+    [11.2, 188],
+    [11.3, 57],
+    [11.4, 91],
+    [11.4, 191],
+    [11.7, 8],
+    [12.0, 196],
+    [12.9, 177],
+    [12.9, 153],
+    [13.3, 201],
+    [13.7, 199],
+    [13.8, 47],
+    [14.0, 81],
+    [14.2, 98],
+    [14.5, 121],
+    [16.0, 37],
+    [16.3, 12],
+    [17.3, 105],
+    [17.5, 168],
+    [17.9, 84],
+    [18.0, 197],
+    [18.0, 155],
+    [20.6, 125]
+  ]
   const option = {
     dataset: [
-      {
-        source: [
-          [8.3, 143],
-          [8.6, 214],
-          [8.8, 251],
-          [10.5, 26],
-          [10.7, 86],
-          [10.8, 93],
-          [11.0, 176],
-          [11.0, 39],
-          [11.1, 221],
-          [11.2, 188],
-          [11.3, 57],
-          [11.4, 91],
-          [11.4, 191],
-          [11.7, 8],
-          [12.0, 196],
-          [12.9, 177],
-          [12.9, 153],
-          [13.3, 201],
-          [13.7, 199],
-          [13.8, 47],
-          [14.0, 81],
-          [14.2, 98],
-          [14.5, 121],
-          [16.0, 37],
-          [16.3, 12],
-          [17.3, 105],
-          [17.5, 168],
-          [17.9, 84],
-          [18.0, 197],
-          [18.0, 155],
-          [20.6, 125]
-        ]
-      },
-      {
-        transform: {
-          type: 'ecStat:histogram',
-          config: {}
-        }
-      },
-      {
-        transform: {
-          type: 'ecStat:histogram',
-          // print: true,
-          config: { dimensions: [1] }
-        }
-      }
+      { source: samples },
+      { source: ecStat.histogram(samples.map(pair => pair[0]), 'squareRoot').data },
+      { source: ecStat.histogram(samples.map(pair => pair[1]), 'squareRoot').data }
     ],
     tooltip: {},
     grid: [
@@ -107,7 +95,7 @@ export default function histogram() {
     ],
     series: [
       {
-        name: 'origianl scatter',
+        name: 'original scatter',
         type: 'scatter',
         xAxisIndex: 0,
         yAxisIndex: 0,
@@ -144,7 +132,7 @@ export default function histogram() {
   };
   return (
     <View>
-      <View className="header">直方图（自定义系列）</View>
+      <View className="header">双变量分布直方图</View>
       <View className="body">
         <Chart option={option} />
       </View>

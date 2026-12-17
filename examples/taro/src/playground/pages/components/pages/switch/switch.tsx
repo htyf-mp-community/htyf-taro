@@ -6,12 +6,6 @@ import "./switch.scss";
 const PageSwitch = () => {
   const [isChecked, setIsChecked] = useState<boolean>(true);
 
-  const onChangeSwitch = e => {
-    if (e?.detail?.value) {
-      setIsChecked(e.detail.value)
-    }
-  }
-
   return (
     <View className="container">
       <Header title="Switch"></Header>
@@ -49,7 +43,7 @@ const PageSwitch = () => {
                 {isChecked ? "开启" : "关闭"}
               </View>
               <Switch
-                onChange={onChangeSwitch}
+                onChange={e => setIsChecked(e.detail.value)}
                 checked={isChecked}
               ></Switch>
             </View>

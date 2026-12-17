@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Taro from '@tarojs/taro'
 import { Button, Input, Text, View } from '@tarojs/components'
+import './index.scss'
 
 const help: Record<number, string> = {
   11000: '当前设备不支持 iBeacon',
@@ -34,7 +35,7 @@ export default function BeaconPanel () {
 
   useEffect(() => () => {
     generation.current++
-    if (!supported) return
+    if (!supported || !Taro.canIUse('offBeaconUpdate')) return
     Taro.offBeaconUpdate(update)
     Taro.offBeaconServiceChange(change)
     if (owner.current) void Taro.stopBeaconDiscovery().catch(() => {})
@@ -47,9 +48,19 @@ export default function BeaconPanel () {
     try {
       if (owner.current) {
         await Taro.stopBeaconDiscovery()
+        Taro.offBeaconUpdate(update)
+        Taro.offBeaconServiceChange(change)
+        if (generation.current === stamp) {
+          owner.current = false
+          setRows([])
+          setPhase('idle')
+          setStatus('已停止搜索信标')
+        }
         return
       }
       const uuids = input.trim().split(/[,，\s]+/)
+      Taro.offBeaconUpdate(update)
+      Taro.offBeaconServiceChange(change)
       await Taro.startBeaconDiscovery({ uuids })
       if (generation.current !== stamp) {
         await Taro.stopBeaconDiscovery()
@@ -82,15 +93,15 @@ export default function BeaconPanel () {
     }
   }
 
-  return <View className='api-page__body'>
-    <Text>iBeacon 附近信标</Text>
-    <Text>{supported ? '输入设备广播的 UUID，多个用逗号分隔。开始搜索时需开启蓝牙并允许精确位置。' : help[11000]}</Text>
-    <Input value={input} disabled={phase !== 'idle'} placeholder='信标 UUID' onInput={e => setInput(e.detail.value)} />
-    <Button disabled={!supported || !input.trim() || phase === 'pending'} onClick={toggle}>
+  return <View className='wifi-panel'>
+    <Text className='wifi-title'>iBeacon 附近信标</Text>
+    <Text className='wifi-help'>{supported ? '输入设备广播的 UUID，多个用逗号分隔。开始搜索时需开启蓝牙并允许精确位置。' : help[11000]}</Text>
+    <Input className='radio-input' value={input} disabled={phase !== 'idle'} placeholder='信标 UUID' onInput={e => setInput(e.detail.value)} />
+    <Button className='radio-button' disabled={!supported || !input.trim() || phase === 'pending'} onClick={toggle}>
       {phase === 'running' ? '停止搜索信标' : '开始搜索信标'}
     </Button>
-    {phase === 'running' && <Button onClick={refresh}>获取信标列表</Button>}
-    {!!status && <Text>{status}</Text>}
+    <Button className='radio-button' disabled={phase !== 'running'} onClick={refresh}>获取信标列表</Button>
+    {!!status && <Text className='wifi-help'>{status}</Text>}
     {rows.map(row => <View key={row.uuid + ':' + row.major + ':' + row.minor}>
       <Text>{row.uuid}</Text>
       <Text>{'主 ID ' + row.major + ' · 次 ID ' + row.minor + ' · ' + row.rssi + ' dBm'}</Text>

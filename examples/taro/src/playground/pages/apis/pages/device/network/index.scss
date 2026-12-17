@@ -2,17 +2,17 @@
 
 .wifi-panel {
   background-color: #ffffff;
-  border-radius: 16px;
-  padding: 24px;
-  margin-bottom: 30px;
+  border-radius: 30px;
+  padding: 28px;
+  margin: 8px 0 16px;
 }
 .wifi-title {
-  font-size: 34px;
-  font-weight: 600;
+  font-size: 32px;
+  font-weight: 700;
   color: #172c46;
 }
 .wifi-help {
-  color: #455a73;
+  color: #536480;
   margin-top: 12px;
   margin-bottom: 16px;
   font-size: 26px;
@@ -23,3 +23,15 @@
   color: #16624c;
   font-size: 30px;
 }
+.radio-primary { background-color: #3155d7; border-radius: 20px; }
+.radio-button { margin-top: 14px; border-radius: 20px; background-color: #edf2fe; border-width: 0; color: #2248b5; }
+.radio-input { margin-top: 16px; background-color: #f9fbff; border: 2px solid #d9e2f0; border-radius: 18px; padding: 16px 22px; height: 88px; font-size: 26px; color: #162a4e; }
+.radio-result { color: #204689; font-size: 26px; line-height: 38px; background-color: #e6efff; border-radius: 20px; padding: 22px; margin-bottom: 24px; }
+.radio-tags { flex-wrap: wrap; flex-direction: row; }
+.radio-tag { padding: 12px 18px; margin: 0 12px 14px 0; background-color: #eef2f9; border-radius: 16px; }
+.radio-chosen { padding: 12px 18px; margin: 0 12px 14px 0; background-color: #3155d7; border-radius: 16px; }
+
+.radio-heading { flex-direction: row; align-items: center; justify-content: space-between; }
+.radio-state, .radio-state-on { font-size: 23px; font-weight: 600; padding: 8px 16px; border-radius: 16px; }
+.radio-state { background-color: #eff2f8; color: #546683; }
+.radio-state-on { background-color: #ddf7ef; color: #066d5f; }

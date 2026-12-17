@@ -83,12 +83,9 @@ export default class MultiSelector extends React.Component<MultiSelectorProps, M
       nextProps.range && (ret.cols = nextProps.range.length)
       ret.pRange = nextProps.range
       ret.range = formatRange(nextProps.range, nextProps.rangeKey)
-      // ------------------------------------------------------------------
-      // ⚠️@todo range 变 value 不变，这种情况下，因为 value 没变，用户切换不了选项
-      // ------------------------------------------------------------------
     }
 
-    if (!shallowDiffValue(nextProps.value, lastState.pValue)) {
+    if ((ret && nextProps.value?.length) || !shallowDiffValue(nextProps.value, lastState.pValue)) {
       // 初始化的时候和点击确认时候，会走到里面
       ret = ret || {}
       ret.pValue = nextProps.value
@@ -106,23 +103,15 @@ export default class MultiSelector extends React.Component<MultiSelectorProps, M
   onChange = (value: any[]): void => {
     const { onChange = noop } = this.props
     const { range } = this.state
+    if (!this.props.value?.length) this.setState({ value })
     onChange({ detail: { value: getIndexByValues(range, value) } })
   }
 
-  onPickerChange = (value: any[]): void => {
+  // Ant keeps the draft until OK. Publishing it as value here would also commit it on cancel.
+  onPickerChange = (value: any[], column: number): void => {
     const { onColumnChange = noop } = this.props
-    const { range, value: stateValue } = this.state
-    const indexes = getIndexByValues(range, value)
-    // 通过比对确定是哪一列数据变了
-    let changingColIndex = 0
-    for (let i = 0; i < stateValue.length; i++) {
-      if (stateValue[i] !== value[i]) {
-        changingColIndex = i
-        break
-      }
-    }
-    onColumnChange({ detail: { column: changingColIndex, value: indexes[changingColIndex] } })
-    this.setState({ value })
+    const indexes = getIndexByValues(this.state.range, value)
+    onColumnChange({ detail: { column, value: indexes[column] } })
   }
 
   onOk = (): void => {

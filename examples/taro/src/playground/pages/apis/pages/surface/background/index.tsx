@@ -1,6 +1,7 @@
 import Taro from '@tarojs/taro'
 import { View, Button } from '@tarojs/components'
 import { randomColor } from '../../../../utils/index'
+import { useDemoRefresh } from '../useDemoRefresh'
 import './index.scss'
 
 /**
@@ -8,6 +9,7 @@ import './index.scss'
  * @returns 
  */
 const Index = () => {
+  const { start } = useDemoRefresh()
   return (
     <View className='api-page'>
       <Button
@@ -17,14 +19,7 @@ const Index = () => {
           Taro.setBackgroundTextStyle({
             textStyle: 'dark', // 下拉时，loading 文本的样式（仅iOS）
           })
-            .then(() => {
-              Taro.startPullDownRefresh();
-              const timer = setTimeout(() => {
-                Taro.stopPullDownRefresh();
-                timer && clearTimeout(timer);
-              }, 2000);
-            })
-            .catch(err => {
+            .then(start).catch(err => {
               console.log(err);
               Taro.showToast({ title: '出错了', icon: 'none' });
             })
@@ -38,13 +33,7 @@ const Index = () => {
         onClick={() => {
           Taro.setBackgroundColor({
             backgroundColor: randomColor(), // 下拉时，loading 的样式（仅Android）
-          }).then(() => {
-            Taro.startPullDownRefresh();
-            const timer = setTimeout(() => {
-              Taro.stopPullDownRefresh();
-              timer && clearTimeout(timer);
-            }, 2000);
-          }).catch(() => {
+          }).then(start).catch(() => {
             Taro.showToast({ title: '出错了', icon: 'none' });
           });
         }}

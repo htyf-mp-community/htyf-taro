@@ -92,40 +92,48 @@ export default function Programs () {
     try { await Taro.navigateBackMiniProgram({ extraData: { result: '已完成' } }) }
     catch (error) { setStatus((error as { errMsg: string }).errMsg) }
   }
-  return <View className='program-demo'>
-    {Taro.canIUse('restartMiniProgram') && <>
-      <Text className='program-heading'>当前小程序</Text>
-      <Text className='program-status'>{Taro.getEnterOptionsSync().query?.from === 'restart'
+  return <View className='api-page'>
+    {Taro.canIUse('restartMiniProgram') && <View className='api-block'>
+      <Text className='api-heading'>重启与返回</Text>
+      <Text className='api-status'>{Taro.getEnterOptionsSync().query?.from === 'restart'
         ? '已重启并返回本页' : '重启后将清空本次页面栈，并重新打开此页。'}</Text>
-      <Button onClick={restart}>重启当前小程序并返回本页</Button>
-    </>}
-    <Text className='program-heading'>退出状态</Text>
-    <Text className='program-status'>当前步骤 {step}。关闭小程序后，30 分钟内从首页入口重新打开可继续。</Text>
-    <Button onClick={() => setStep(n => n + 1)}>下一步</Button>
-    {Taro.canIUse('onAddToFavorites') && <Text className='program-status'>
-      在右上角菜单点「收藏本页」，再从「我的收藏」打开，可回到收藏时的步骤。
-    </Text>}
-    <Text className='program-heading'>打开其他小程序</Text>
-    <Text className='program-status'>{status}</Text>
-    <Input className='program-input' placeholder='目标小程序 ID' value={target} onInput={e => setTarget(e.detail.value)} />
-    <Input className='program-input' placeholder='可选路径，如 pages/index/index?id=5' value={path} onInput={e => setPath(e.detail.value)} />
-    <Button type='primary' onClick={() => open(false)}>全屏打开</Button>
-    <Button onClick={() => open(true)}>半屏打开</Button>
-    {!!destination.appId && <Navigator target='miniProgram' {...destination}
-      onFail={() => setStatus('组件跳转失败')}><Text className='program-link'>通过 Navigator 打开</Text></Navigator>}
-    <Text className='program-heading'>分享当前页面</Text>
-    <Text className='program-status'>只分享演示页，不带上面填写的目标和路径。</Text>
-    <Button id='share-demo' openType='share' disabled={!Taro.canIUse('button.open-type.share')}>分享此页</Button>
-    <Button disabled={!Taro.canIUse('showShareMenu')} onClick={() => toggle(true)}>显示分享菜单</Button>
-    <Button disabled={!Taro.canIUse('hideShareMenu')} onClick={() => toggle(false)}>隐藏分享菜单</Button>
-    {!!sharing && <Text className='program-status'>{sharing}</Text>}
-    <Text className='program-heading'>当前小程序</Text>
-    <Button disabled={!Taro.canIUse('checkIsAddedToMyMiniProgram')} onClick={checkShortcut}>查询首页快捷入口</Button>
-    {!!shortcut && <Text className='program-status'>{shortcut}</Text>}
-    <Text className='program-status'>运行类别 {category}</Text>
-    {!!height && <Text className='program-status'>{height}</Text>}
-    <Text className='program-status'>来源 {source || '无'}</Text>
-    {Taro.canIUse('postMessageToReferrerMiniProgram') && <Button onClick={reply}>设置返回消息</Button>}
-    {Taro.canIUse('navigateBackMiniProgram') && <Button onClick={back}>返回并确认完成</Button>}
+      <Button className='api-alternate' onClick={restart}>重启当前小程序并返回本页</Button>
+    </View>}
+    <View className='api-block'>
+      <Text className='api-heading'>退出状态</Text>
+      <Text className='api-status'>当前步骤 {step}。关闭小程序后，30 分钟内从首页入口重新打开可继续。</Text>
+      <Button className='api-alternate' onClick={() => setStep(n => n + 1)}>下一步</Button>
+      {Taro.canIUse('onAddToFavorites') && <Text className='api-status'>
+        在右上角菜单点「收藏本页」，再从「我的收藏」打开，可回到收藏时的步骤。
+      </Text>}
+    </View>
+    <View className='api-block'>
+      <Text className='api-heading'>打开其他小程序</Text>
+      <Text className='api-status'>{status}</Text>
+      <Input className='program-input' placeholder='目标小程序 ID' value={target} onInput={e => setTarget(e.detail.value)} />
+      <Input className='program-input' placeholder='可选路径，如 pages/index/index?id=5' value={path} onInput={e => setPath(e.detail.value)} />
+      <Button className='api-page-btn' type='primary' onClick={() => open(false)}>全屏打开</Button>
+      <Button className='api-alternate' onClick={() => open(true)}>半屏打开</Button>
+      {!!destination.appId && <Navigator target='miniProgram' {...destination}
+        onFail={() => setStatus('组件跳转失败')}><Text className='program-link'>通过 Navigator 打开</Text></Navigator>}
+    </View>
+    <View className='api-block'>
+      <Text className='api-heading'>分享当前页面</Text>
+      <Text className='api-status'>只分享演示页，不带上面填写的目标和路径。</Text>
+      <Button className='api-alternate' id='share-demo' openType='share' disabled={!Taro.canIUse('button.open-type.share')}>分享此页</Button>
+      <Button className='api-alternate' disabled={!Taro.canIUse('showShareMenu')} onClick={() => toggle(true)}>显示分享菜单</Button>
+      <Button className='api-alternate' disabled={!Taro.canIUse('hideShareMenu')} onClick={() => toggle(false)}>隐藏分享菜单</Button>
+      {!!sharing && <Text className='api-status'>{sharing}</Text>}
+    </View>
+    <View className='api-block'>
+      <Text className='api-heading'>快捷入口与来源</Text>
+      <Button className='api-alternate' disabled={!Taro.canIUse('checkIsAddedToMyMiniProgram')} onClick={checkShortcut}>查询首页快捷入口</Button>
+      {!!shortcut && <Text className='api-status'>{shortcut}</Text>}
+      <Text className='api-status'>运行类别 {category}</Text>
+      {!!height && <Text className='api-status'>{height}</Text>}
+      <Text className='api-status'>来源 {source || '无'}</Text>
+      {Taro.canIUse('postMessageToReferrerMiniProgram') && <Button className='api-alternate' onClick={reply}>设置返回消息</Button>}
+      {Taro.canIUse('navigateBackMiniProgram') && <Button className='api-alternate' onClick={back}>返回并确认完成</Button>}
+    </View>
   </View>
 }

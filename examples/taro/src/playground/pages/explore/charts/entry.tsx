@@ -1,6 +1,7 @@
 import { Icon, ScrollView, Text, View } from '@tarojs/components';
 import { navigateTo } from '@tarojs/taro';
 import { useState } from 'react';
+import { Glyph } from '../../demos/Artwork.htyf';
 import './entry.scss';
 
 /**
@@ -284,9 +285,8 @@ const routes = [
         url: `${prefix}bar/mixTimelineFinance`
       },
       {
-        title: '水印 - ECharts 下载统计',
-        url: `${prefix}bar/watermark`,
-        state: true
+        title: '水印柱状图 · 下载量示例',
+        url: `${prefix}bar/watermark`
       },
       {
         title: 'Bar Chart on Polar',
@@ -374,11 +374,11 @@ const routes = [
         url: `${prefix}scatter/scatterSymbolMorph`
       },
       {
-        title: '大规模散点图',
+        title: '密集散点图',
         url: `${prefix}scatter/scatterLarge`
       },
       {
-        title: '大规模星云散点图',
+        title: '星云散点图',
         url: `${prefix}scatter/scatterNebula`
       },
       {
@@ -415,7 +415,7 @@ const routes = [
         url: `${prefix}scatter/scatterPainterChoice`
       },
       {
-        title: '全国主要城市空气质量 - 百度地图',
+        title: '城市空气质量 · 经纬度',
         url: `${prefix}scatter/effectScatterBmap`
       },
       {
@@ -484,7 +484,7 @@ const routes = [
       },
       {
         title: '日历饼图',
-        url: `${prefix}pie/calendarPie`
+        url: `${prefix}calendar/calendarPie`
       },
       {
         title: '联动和共享数据集',
@@ -585,14 +585,12 @@ const routes = [
         state: true
       },
       {
-        title: '杭州热门步行路线 - 百度地图',
-        url: `${prefix}scatter/effectScatterBmap`,
-        state: true
+        title: '杭州步行路线 · 经纬度示意',
+        url: `${prefix}lines/hangzhouLines`
       },
       {
-        title: '全国主要城市空气质量 - 百度地图',
-        url: `${prefix}scatter/effectScatterBmap`,
-        state: true
+        title: '城市空气质量 · 经纬度',
+        url: `${prefix}scatter/effectScatterBmap`
       }
     ]
   },
@@ -1003,10 +1001,10 @@ const routes = [
   {
     title: '自定义系列',
     routes: [
-      // {
-      //   title: '直方图（自定义系列）',
-      //   url: `${prefix}custom/histogram`
-      // },
+      {
+        title: '双变量分布直方图',
+        url: `${prefix}custom/histogram`
+      },
       {
         title: '利润分布直方图',
         url: `${prefix}custom/customProfit`
@@ -1211,7 +1209,7 @@ export default function Entry() {
   const [active, setActive] = useState(0);
   return (
     <View className="contain">
-      <ScrollView className="contain-left">
+      <ScrollView className="contain-left" scrollY>
         {routes.map((item, i) => (
           <Text
             key={item.title}
@@ -1224,15 +1222,19 @@ export default function Entry() {
           </Text>
         ))}
       </ScrollView>
-      <ScrollView className="contain-right">
+      <ScrollView key={active} className="contain-right" scrollY>
+        <View className='chart-category'>
+          <Text className='chart-heading'>{routes[active].title}</Text>
+          <Text className='chart-total'>{routes[active].routes.length} 例</Text>
+        </View>
         {routes[active].routes.map(item => (
           <View
             key={item.title}
             className="contain-right__text"
             onClick={() => navigateTo({ url: item.url })}
           >
-            <Text>{item.title} </Text>
-            {item?.state ? <Icon size={14} type="warn" /> : null}
+            <Text className='chart-name'>{item.title}</Text>
+            {item?.state ? <Icon size={14} type="warn" /> : <Glyph name='next' size={13} color='#8191ac' />}
           </View>
         ))}
       </ScrollView>

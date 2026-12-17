@@ -17,6 +17,7 @@
   "include": [
     "src/playground",
     "src/app.config.ts",
+    "src/app.tsx",
     "types"
   ],
   "exclude": []

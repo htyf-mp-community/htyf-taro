@@ -36,14 +36,14 @@ interface IState {
   enableSwitch: boolean,
   radioItems: RadioItemType[],
   checkItems: CheckItemsType[],
-  sliderValue: string | number,
+  sliderValue: number,
   inputValue: string,
   selectDate: string,
   formData: any,
 }
 
 export default class PageForm extends React.Component<any, IState> {
-  state = {
+  private createInitialState = (): IState => ({
     enableSwitch: false,
     radioItems: [
       {
@@ -73,7 +73,9 @@ export default class PageForm extends React.Component<any, IState> {
     selectDate: '2020-01-02',
     inputValue: '',
     formData: {}
-  };
+  });
+
+  state = this.createInitialState();
 
   onHandleChange = e => {
     const value = e.detail.value;
@@ -130,13 +132,8 @@ export default class PageForm extends React.Component<any, IState> {
     })
   };
 
-  formReset = e => {
-    console.log(e);
-    this.setState({
-      sliderValue: 50,
-      inputValue: '',
-      formData: {}
-    })
+  formReset = () => {
+    this.setState(this.createInitialState());
   };
 
   render() {
@@ -149,7 +146,7 @@ export default class PageForm extends React.Component<any, IState> {
         <Form onSubmit={this.formSubmit} onReset={this.formReset}>
           <View className="components-page__body">
             <View className="components-page__body-example example">
-              <View className="example-header">switch</View>
+              <View className="example-header">开关 · Switch</View>
               <View className="example-body">
                 <Switch
                   onChange={this.onHandleSwitchChange}
@@ -160,7 +157,7 @@ export default class PageForm extends React.Component<any, IState> {
               </View>
             </View>
             <View className="components-page__body-example example">
-              <View className="example-header">radio</View>
+              <View className="example-header">单选 · Radio</View>
               <View className="example-body">
                 <RadioGroup
                   className="example-body__radio-group"
@@ -185,7 +182,7 @@ export default class PageForm extends React.Component<any, IState> {
               </View>
             </View>
             <View className="components-page__body-example example">
-              <View className="example-header">checkbox</View>
+              <View className="example-header">多选 · Checkbox</View>
               <View className="example-body">
                 <CheckboxGroup
                   className="example-body__checkbox-group"
@@ -208,7 +205,7 @@ export default class PageForm extends React.Component<any, IState> {
               </View>
             </View>
             <View className="components-page__body-example example">
-              <View className="example-header">slider</View>
+              <View className="example-header">滑块 · Slider</View>
               <View className="example-body">
                 <Slider
                   name="slider"
@@ -233,7 +230,7 @@ export default class PageForm extends React.Component<any, IState> {
               </View>
             </View>
             <View className="components-page__body-example example example-input">
-              <View className="example-header">input</View>
+              <View className="example-header">文本输入 · Input</View>
               <View className="example-input-example-body">
                 <Input
                   name="input"
@@ -246,14 +243,14 @@ export default class PageForm extends React.Component<any, IState> {
             </View>
             <View className="components-page__body-example example">
               <View className="example-body" style={{display: 'flex', flexDirection: 'row', justifyContent: 'space-around' }}>
-                <Button size="mini" formType="submit" type="primary">
-                  Submit
+                <Button className="form-submit" formType="submit" type="primary">
+                  提交表单
                 </Button>
-                <Button size="mini" formType="reset" type="default">
-                  Reset
+                <Button className="form-reset" formType="reset" type="default">
+                  重置
                 </Button>
               </View>
-              <JSONTree data={formData} />
+              <JSONTree data={formData} columns />
             </View>
           </View>
         </Form>

@@ -1,7 +1,7 @@
 import * as React from 'react'
-import { Text } from 'react-native'
-import { render } from '@testing-library/react-native'
-import { gridPositions } from '../components/GridView'
+import { Text, View } from 'react-native'
+import { fireEvent, render } from '@testing-library/react-native'
+import GridView, { gridPositions } from '../components/GridView'
 import ListView from '../components/ListView'
 import MatchMedia from '../components/MatchMedia'
 import RootPortal from '../components/RootPortal'
@@ -23,6 +23,23 @@ it('uses the same viewport constraints for MatchMedia and observers', () => {
   expect(screen.getByText('wide')).toBeTruthy()
   screen.rerender(<MatchMedia minWidth={99999}><Text>wide</Text></MatchMedia>)
   expect(screen.queryByText('wide')).toBeNull()
+})
+
+it('keeps full grid rows together and sizes the last incomplete row', () => {
+  const grid = (count: number) => <GridView testID='grid' crossAxisCount={count} crossAxisGap={8} mainAxisGap={4}>
+    {[1, 2, 3, 4, 5].map(n => <Text key={n}>{n}</Text>)}
+  </GridView>
+  const screen = render(grid(2))
+  fireEvent(screen.getByTestId('grid'), 'layout', { nativeEvent: { layout: { width: 370 } } })
+  const rows = () => screen.UNSAFE_getAllByType(View).filter(view => view.props.style?.flexDirection === 'row')
+  const firstCell = (i: number) => rows()[i].props.children[0].props.style
+  expect(rows().map(row => React.Children.count(row.props.children))).toEqual([2, 2, 1])
+  expect(rows()[0].props.style).toMatchObject({ flexDirection: 'row', columnGap: 8 })
+  expect(firstCell(0)).toMatchObject({ flex: 1 })
+  expect(firstCell(2)).toMatchObject({ width: 181 })
+  screen.rerender(grid(3))
+  expect(rows().map(row => React.Children.count(row.props.children))).toEqual([3, 2])
+  expect(firstCell(1)).toMatchObject({ width: 118 })
 })
 
 it('places each masonry cell in the shortest column and does not add a trailing gap', () => {

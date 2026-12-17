@@ -1,165 +1,59 @@
-import Taro from "@tarojs/taro";
-import { Component } from "react";
-import { View, Image, Text, ScrollView } from "@tarojs/components";
-import hooksPng from "../../assets/iconpark/aiming.png";
-import routerPng from "../../assets/iconpark/navigation.png";
-import lifecyclePng from "../../assets/iconpark/cycle-arrow.png";
-import stylesPng from "../../assets/iconpark/font-size.png";
+import Taro from '@tarojs/taro'
+import { View, Text } from '@tarojs/components'
+import { DeviceShortcuts } from '../demos/DeviceShortcuts.htyf'
+import { Hero, Section, Badge, MenuRow } from '../demos/design'
+import { Glyph } from '../demos/Artwork.htyf'
+import { components, apis } from '../demos/catalog'
+import { externalExamples } from '../demos/platforms'
+import TabEvents from '../demos/TabEvents'
+import '../demos/design.scss'
 
-import "./index.scss";
+const guides = [
+  ['Taro Hooks', '查看页面事件与路由参数', 'hook', 'hooks/page'],
+  ['生命周期', '观察页面进入、隐藏与卸载', 'cycle', 'lifecycle/page'],
+  ['路由', '打开新页面，查看当前页面栈', 'path', 'router/index'],
+  ['尺寸', '对照不同布局单位的显示效果', 'style', 'styles/size'],
+  ['跨平台', '查看当前平台使用的样式', 'device', 'styles/platform']
+] as const
+const featured = [
+  ['component', '组件示例', components.flatMap(g => g.names).length + ' 个组件'],
+  ['api', '接口示例', apis.flatMap(g => g.names).length + Object.keys(externalExamples).length + ' 个接口与 Hooks']
+] as const
 
-const PNGS = {
-  hooksPng,
-  routerPng,
-  lifecyclePng,
-  stylesPng
-};
-
-export default class Index extends Component<never, any> {
-  constructor(props: never) {
-    super(props);
-    this.state = {
-      list: [
-        {
-          id: "hooks",
-          name: "Taro Hooks",
-          open: false,
-          pages: [
-            {
-              id: 'page',
-              name: 'Hooks',
-            }
-          ]
-        },
-        {
-          id: "lifecycle",
-          name: "生命周期",
-          open: false,
-          pages: [
-            {
-              id: 'page',
-              name: '页面生命周期',
-            }
-          ]
-        },
-        {
-          id: "router",
-          name: "路由",
-          open: false,
-          pages: [
-            {
-              id: 'index',
-              name: '页面跳转',
-            }
-          ]
-        },
-        {
-          id: "styles",
-          name: "样式",
-          open: false,
-          pages: [
-            {
-              id: 'size',
-              name: '尺寸'
-            },
-            {
-              id: 'platform',
-              name: '跨平台'
-            }
-          ]
-        }
-      ]
-    };
-  }
-
-  kindToggle = (id: string) => () => {
-    const list = this.state.list;
-    for (var i = 0, len = list.length; i < len; ++i) {
-      if (list[i].id == id) {
-        list[i].open = !list[i].open;
-      } else {
-        list[i].open = false;
-      }
-    }
-    this.setState({
-      list: list
-    });
-  };
-
-  goToComponent = (page: { url: string }) => {
-    Taro.navigateTo({
-      url: page.url
-    });
-  };
-
-  render() {
-    return (
-      <ScrollView className='index' enableBackToTop style={{ paddingBottom: 80 }}>
-
-        <View className='index-hd'>
-          <View className='index-desc'>
-            <Text className='index-desc_text'>
-              以下将展示 Taro 全局能力。
-            </Text>
-          </View>
+export default function Home() {
+  return <View className='kit-page'>
+    <TabEvents />
+    <Hero title='Taro Playground' symbol='api' eyebrow='红糖云服   /   开发者示例' subtitle='微信小程序与 Taro 能力示例' />
+    <View className='kit-find' hoverStyle={{ backgroundColor: '#f6faff' }}
+      onClick={() => Taro.navigateTo({ url: '/playground/pages/demos/index?kind=api&search=1' })}>
+      <Glyph name='search' color='#3155ba' size={19} />
+      <Text className='kit-find-text'>搜索接口或方法，如 wx.request</Text>
+      <Glyph name='arrow' color='#566c94' size={16} />
+    </View>
+    <View className='kit-grid'>
+      {featured.map(([kind, title, caption], i) => <View className='kit-shortcut' key={kind}
+        hoverStyle={{backgroundColor:'#ebf1ff'}}
+        onClick={() => Taro.switchTab({ url: '/playground/pages/' + (kind === 'api' ? 'apis' : 'components') + '/index' })}>
+        <View className='kit-between'>
+          <Badge icon={kind} tone={i} />
+          <Glyph name='arrow' size={17} color={i ? '#198577' : '#4663b6'} />
         </View>
-        <View className='index-bd'>
-          <View className='kind-list'>
-            {this.state.list
-              .map(item => {
-                item.hdClass =
-                  "kind-list-item-hd " +
-                  (item.open ? "kind-list-item-hd-show" : "");
-                item.bdClass =
-                  "kind-list-item-bd " +
-                  (item.open ? "kind-list-item-bd-show" : "");
-                item.boxClass =
-                  "navigator-box " + (item.open ? "navigator-box-show" : "");
-                item.imgSrc = PNGS[`${item.id}Png`];
-                item._pages = item.pages.map(page => {
-                  return {
-                    ...page,
-                    url: `/playground/pages/global/pages/${item.id}/${page.id}`
-                  };
-                });
-                return item;
-              })
-              .map((item, index) => {
-                return (
-                  <View className='kind-list-item' key={index}>
-                    <View
-                      className={item.hdClass}
-                      onClick={this.kindToggle(item.id)}
-                    >
-                      <View className='kind-list-text'>
-                        <Text>{item.name}</Text>
-                      </View>
-                      <Image className='kind-list-img' src={item.imgSrc} />
-                    </View>
-                    <View className={item.bdClass}>
-                      <View className={item.boxClass}>
-                        {item._pages.map((page, idx) => {
-                          return (
-                            <View
-                              onClick={this.goToComponent.bind(this, page)}
-                              key={idx}
-                              className='navigator'
-                            >
-                              <Text className='navigator-text'>
-                                {page.name}
-                              </Text>
-                              <View className='navigator-arrow' />
-                            </View>
-                          );
-                        })}
-                      </View>
-                    </View>
-                  </View>
-                );
-              })}
-          </View>
-        </View>
-      </ScrollView>
-    );
-  }
+        <Text className='kit-shortcut-title'>{title}</Text>
+        <Text className='kit-detail'>{caption}</Text>
+      </View>)}
+    </View>
+    <Section title='常用功能' note='设备与媒体' />
+    <DeviceShortcuts />
+    <Section title='全局能力' note='页面与布局' />
+    <View className='kit-card'>
+      {guides.map(([title, subtitle, icon, path], i) => <MenuRow key={title}
+        title={title} subtitle={subtitle} icon={icon} tone={[3, 1, 2, 0, 5][i]} last={i === guides.length - 1}
+        onClick={() => Taro.navigateTo({ url: '/playground/pages/global/pages/' + path })} />)}
+    </View>
+    <Section title='可视化' />
+    <View className='kit-card'>
+      <MenuRow title='ECharts 图表' subtitle='对照 SVG 与 Skia 的绘制效果' icon='chart' tone={4} last
+        onClick={() => Taro.navigateTo({url: '/playground/pages/explore/charts/entry'})} />
+    </View>
+  </View>
 }

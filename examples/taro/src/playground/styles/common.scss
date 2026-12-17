@@ -1,59 +1,45 @@
 @import "./variables.scss";
 
+$demo-canvas: #f3f6fb;
+$demo-ink: #182e50;
+$demo-accent: #3054ca;
+
 .api-page {
-  padding: 40px;
-
-  &-btn {
-    &-success {
-      background-color: $color-success;
-      margin: 10px 0;
-    }
-
-    &-error {
-      background-color: $color-error;
-      margin: 10px 0;
-    }
-
-    &-warning {
-      background-color: $color-warning;
-      margin: 10px 0;
-    }
-
-    &-info {
-      background-color: $color-info;
-      margin: 10px 0;
-    }
-  }
+  background-color: $demo-canvas;
+  padding: 24px 30px 96px;
 }
-
-.components-page {
-  font-size: 32px;
-  padding-bottom: 80px;
-
-  &__body {
-    padding: 0 40px;
-  }
+.api-page-btn, .api-page-btn-success, .api-page-btn-error, .api-page-btn-warning, .api-page-btn-info {
+  margin: 10px 0;
+  min-height: 92px;
+  border-radius: 22px;
+  padding: 14px 20px;
+  background-color: $demo-accent;
 }
+.api-page-btn-error { background-color: #b7354c; }
+.api-page-btn-warning { background-color: #526481; }
+.api-page-btn-info { background-color: #08796d; }
 
-.global-page {
-  font-size: 32px;
-  padding-bottom: 80px;
+.api-block { background-color: #fff; padding: 28px; border-radius: 28px; margin-bottom: 20px; }
+.api-heading { color: $demo-ink; font-size: 33px; font-weight: 700; line-height: 46px; margin-bottom: 12px; }
+.api-status { color: #516482; font-size: 26px; line-height: 40px; margin: 6px 0 16px; }
+.api-alternate { background-color: #edf2ff; margin: 8px 0; border-radius: 20px; min-height: 92px; }
 
-  &__body {
-    padding: 0 40px;
-  }
+.components-page, .global-page {
+  background-color: $demo-canvas;
+  font-size: 30px;
+  padding-bottom: 92px;
 }
-
-.example {
-  padding-bottom: 60px;
-
-  &-header {
-    text-align: center;
-    font-size: 34px;
-    color: #999;
-    padding-bottom: 20px;
-  }
+.components-page__body, .global-page__body { padding: 0 30px; }
+.example { padding-bottom: 28px; }
+.example-header {
+  text-align: left;
+  font-size: 31px;
+  line-height: 44px;
+  font-weight: 700;
+  color: $demo-ink;
+  padding: 16px 0 16px 4px;
 }
+.example-body { background-color: #fff; border-radius: 26px; padding: 24px; }
 
 .page-section {
   width: 100%;
@@ -87,7 +73,7 @@
 
 .page-section-title {
   font-size: 28px;
-  color: #999999;
+  color: #4a6284;
   margin-bottom: 10px;
   padding-left: 30px;
   padding-right: 30px;

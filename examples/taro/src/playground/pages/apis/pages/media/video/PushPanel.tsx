@@ -1,19 +1,20 @@
+import { Unavailable } from '../../../../demos/Unavailable.htyf'
 import { useState } from 'react'
 import Taro from '@tarojs/taro'
 import { Button, Input, LivePusher, Text, View } from '@tarojs/components'
 
-export default function PushPanel () {
+export default function PushPanel ({ pauseVideo }: {pauseVideo?: () => void}) {
   const [url, setUrl] = useState('')
   const [status, show] = useState('预览需要相机和麦克风权限。确认推流后才会发送音视频。')
   const [stats, setStats] = useState('')
   const [silent, mute] = useState(false)
   const [busy, setBusy] = useState(false)
-  if (!Taro.canIUse('live-pusher')) return <Text>当前宿主未启用直播推流</Text>
+  if (!Taro.canIUse('live-pusher')) return <Unavailable title='直播推流' reason='当前宿主没有提供推流模块，预览和推流需要摄像头与麦克风。' labels={['开启预览', '关闭预览', '开始推流', '暂停推流', '恢复推流', '切换摄像头', '切换闪光灯', '关闭麦克风', '停止推流']} />
   const context = () => Taro.createLivePusherContext()
   function run (method: 'start' | 'stop' | 'pause' | 'resume' | 'startPreview' | 'stopPreview' | 'switchCamera' | 'toggleTorch', message: string) {
     if (method !== 'stop') setBusy(true)
     if (method === 'stop' || method === 'pause') setStats('')
-    if (method === 'start' || method === 'startPreview') Taro.createVideoContext('video').pause()
+    if (method === 'start' || method === 'startPreview') pauseVideo?.()
     context()[method]({
       success: () => { if (message) show(message) },
       fail: result => show(result.errMsg),

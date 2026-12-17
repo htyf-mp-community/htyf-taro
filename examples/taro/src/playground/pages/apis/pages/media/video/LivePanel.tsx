@@ -1,3 +1,4 @@
+import { Unavailable } from '../../../../demos/Unavailable.htyf'
 import { useState } from 'react'
 import Taro from '@tarojs/taro'
 import { Button, Image, Input, LivePlayer, Text, View } from '@tarojs/components'
@@ -7,7 +8,7 @@ const messages: Record<number, string> = {
   2004: '正在播放', 2006: '直播已结束', 2007: '正在缓冲', [-2301]: '无法播放，请检查直播地址或网络'
 }
 
-export default function LivePanel () {
+export default function LivePanel ({ pauseVideo }: {pauseVideo?: () => void}) {
   const [src, setSrc] = useState('')
   const [notice, setNotice] = useState('输入你有权播放的直播地址')
   const [size, setSize] = useState('')
@@ -16,7 +17,7 @@ export default function LivePanel () {
   const [picture, setPicture] = useState(false)
   const context = () => Taro.createLivePlayerContext(id)
   const fail = ({ errMsg }: { errMsg: string }) => setNotice(errMsg)
-  if (!Taro.canIUse('live-player')) return <Text>当前宿主未启用直播播放</Text>
+  if (!Taro.canIUse('live-player')) return <Unavailable title='直播播放' reason='当前宿主没有提供直播播放器。' labels={['播放直播', '暂停直播', '恢复直播', '停止直播', '直播静音', '全屏播放', '小窗播放', '截取直播画面']} />
   return <View className='page-section'>
     <View>直播播放</View>
     <Input value={src} placeholder='RTMP 或 HTTPS 直播地址' onInput={event => {
@@ -35,7 +36,7 @@ export default function LivePanel () {
     <View><Text>{notice}</Text></View>
     <View><Text>{size}</Text></View>
     <Button disabled={!src} onClick={() => {
-      Taro.createVideoContext('video').pause()
+      pauseVideo?.()
       setNotice('正在连接')
       context().play({ fail })
     }}>播放直播</Button>

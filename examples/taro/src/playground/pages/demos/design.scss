@@ -1,0 +1,27 @@
+.kit-page { min-height: 100%; background-color: #f3f6fb; padding: 24px 30px 96px; }
+.kit-hero { position: relative; overflow: hidden; background-color: #2540ad; border-radius: 38px; padding: 34px 32px 38px; min-height: 246px; justify-content: center; }
+.kit-sky { position: absolute; width: 100%; height: 100%; left: 0; top: 0; }
+.kit-art { position: absolute; width: 40%; height: 226px; top: 8px; right: 6px; }
+.kit-eyebrow { flex-direction: row; align-items: center; }
+.kit-dot { width: 12px; height: 12px; border-radius: 6px; background-color: #72f7da; margin-right: 12px; }
+.kit-brand { font-size: 21px; color: #ebf6ff; font-weight: 600; letter-spacing: 1px; }
+.kit-heading { font-size: 45px; line-height: 60px; color: #fff; font-weight: 800; margin-top: 20px; letter-spacing: -1px; }
+.kit-caption { color: #e4ecff; font-size: 25px; line-height: 36px; margin-top: 6px; }
+.kit-section { flex-direction: row; justify-content: space-between; align-items: center; margin: 38px 4px 16px; }
+.kit-title { font-weight: 700; color: #142340; font-size: 35px; }
+.kit-note { font-size: 24px; color: #586783; }
+.kit-card { background-color: #ffffff; border-radius: 30px; overflow: hidden; }
+.kit-row { flex-direction: row; align-items: center; padding: 0 26px; }
+.kit-badge { width: 78px; height: 78px; border-radius: 24px; align-items: center; justify-content: center; }
+.kit-copy { flex: 1; flex-direction: row; align-items: center; padding: 25px 0; margin-left: 24px; border-bottom-width: 1px; border-bottom-color: #e7edf4; }
+.kit-name { font-size: 30px; font-weight: 600; line-height: 42px; color: #152543; }
+.kit-detail { color: #576985; font-size: 25px; line-height: 34px; margin-top: 6px; }
+.kit-grid { flex-direction: row; justify-content: space-between; margin-top: 22px; }
+.kit-shortcut { background-color: #fff; width: 48.5%; padding: 26px 28px; border-radius: 30px; }
+.kit-between { flex-direction: row; align-items: center; justify-content: space-between; }
+.kit-shortcut-title { margin-top: 18px; color: #132443; font-weight: bold; font-size: 32px; }
+.kit-find { flex-direction: row; align-items: center; margin-top: 18px; min-height: 96px; padding: 0 26px; background-color: white; border-radius: 26px; border: 1px solid #dae3f3; }
+.kit-find-text { flex: 1; margin-left: 16px; font-size: 27px; color: #526381; }
+.kit-devices { flex-direction: row; background-color: #fff; border-radius: 28px; overflow: hidden; }
+.kit-device { flex: 1; padding: 26px 0 22px; align-items: center; }
+.kit-device-title { color: #19345b; font-size: 25px; font-weight: 600; line-height: 36px; margin-top: 12px; }

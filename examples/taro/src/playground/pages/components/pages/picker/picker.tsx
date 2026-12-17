@@ -7,6 +7,7 @@ import "./picker.scss";
 export default class PagePicker extends React.Component {
   state = {
     timeSel: "12:01",
+    columnChange: '',
     dateSel: "2018-04-22",
     selectorValue: 1,
     mulitSelectorValues: [1, 1],
@@ -41,7 +42,8 @@ export default class PagePicker extends React.Component {
   };
 
   handleColumnchange = e => {
-    console.log(e.detail);
+    const { column, value } = e.detail
+    this.setState({ columnChange: `第 ${column + 1} 列 · 第 ${value + 1} 项` })
   };
 
   handleTimeChange = e => {
@@ -105,8 +107,7 @@ export default class PagePicker extends React.Component {
                 range={multiSelector}
                 value={mulitSelectorValues}
                 onChange={this.handleMulitChange}
-                // @ts-ignore
-                onColumnchange={this.handleColumnchange}
+                onColumnChange={this.handleColumnchange}
               >
                 <View className="picker">
                   当前选择：
@@ -126,8 +127,7 @@ export default class PagePicker extends React.Component {
                 value={mulitSelectorValues2}
                 rangeKey="category"
                 onChange={this.handleMulitChange2}
-                // @ts-ignore
-                onColumnchange={this.handleColumnchange}
+                onColumnChange={this.handleColumnchange}
               >
                 <View className="picker">
                   当前选择：
@@ -138,6 +138,7 @@ export default class PagePicker extends React.Component {
             </View>
           </View>
           <View className="page-section">
+            {!!this.state.columnChange && <Text>最近滚动 · {this.state.columnChange}</Text>}
             <Text className="page-section-title">时间选择器</Text>
             <View>
               <Picker

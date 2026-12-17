@@ -15,7 +15,7 @@
 
 ## 源代码中的限制
 
-- ECharts 百度地图示例依赖浏览器 BMap，源 effectScatterBmap 已写明暂不支持；HTYF 不提供 BMap DOM 环境。杭州轨迹页保留原代码供后续移植，HTYF 页面提供明确说明和原始示例链接。
+- ECharts 菜单可以进入全部 231 个图表页。HTYF 没有浏览器 BMap 环境，城市空气质量和杭州步行路线在本地使用经纬度坐标系，另提供原始 Web 示例链接。杭州路线为离线示意。密集散点和星云采用固定的 600 和 360 个样本，便于在 SVG 和 Skia 上对照显示，不能据此推断大规模渲染性能。
 - 源路由配置中注释关闭的 audio、canvas、map 组件页保留源码，不自动开放原先不存在的入口。
 - ECharts 的 HTML tooltip formatter、saveAsImage 等原有渲染器限制继续适用。
 

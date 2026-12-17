@@ -1,14 +1,5 @@
-@import "../../../styles/common.scss";
-@import "../../../styles/variables.scss";
-.charts {
-    &-container {
-        background-color: #fff;
-    }
-    &-render {
-        text-align: center;
-        font-size: 32px;
-        color: $color-text-title;
-        border-bottom: 1px solid #efefef;
-        padding: 10px 0;
-    }
-}
+.charts-container { background-color: #fff; padding: 0 0 18px; border-bottom-width: 16px; border-bottom-color: #f3f6fb; }
+.charts-render { flex-direction: row; align-items: center; padding: 24px 32px 12px; }
+.charts-label { flex: 1; font-weight: 700; font-size: 30px; color: #193057; }
+.charts-indicator { width: 8px; height: 32px; margin-right: 14px; background-color: #4265d9; border-radius: 4px; }
+.charts-tag { color: #3251b1; font-size: 23px; font-weight: 600; background-color: #e9efff; border-radius: 14px; padding: 8px 18px; }

@@ -78,6 +78,15 @@ export const parseStyles = (styles = ''): { [key: string]: string } => {
     }), {})
 }
 
+export function viewStyle (value: string | StyleProp<ViewStyle>, width: number): StyleProp<ViewStyle> {
+  if (typeof value !== 'string') return value
+  return Object.fromEntries(Object.entries(parseStyles(value)).map(([key, val]) => {
+    const number = /^(-?(?:\d+\.?\d*|\.\d+))(rpx|px)?$/.exec(val)
+    if (!number) return [key, val]
+    return [key, Number(number[1]) * (number[2] === 'rpx' ? width / 750 : 1)]
+  }))
+}
+
 // eslint-disable-next-line
 export const noop = (..._args: any[]): void => {}
 

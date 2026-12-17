@@ -30,6 +30,7 @@ export default defineConfig<'webpack5'>(async (merge, { command, mode }) => {
   }
   // @ts-ignore
   if (process.env.TARO_ENV === 'rn' || process.env.TARO_ENV === 'htyf') {
+    require('../scripts/lab/prepare-clip.cjs')()
     const react19 = resolvePkgDir('react')
     // RN / htyf 必须显式钉到 React 19。删掉 alias 后 webpack 会走到仓库根的 React 18，
     // @tarojs/react 的 react-reconciler@0.29 再去读 ReactCurrentDispatcher 就会炸。

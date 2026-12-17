@@ -77,9 +77,9 @@ export default function ServicePanel () {
   return <View className='page-section'>
     <View>局域网服务发现</View>
     <Text>{supported ? serviceType : '当前宿主未启用本地服务'}</Text>
-    {supported && <Button disabled={phase === 'pending'} onClick={toggle}>
+    <Button disabled={!supported || phase === 'pending'} onClick={toggle}>
       {phase === 'running' ? '停止查找' : '查找本地服务'}
-    </Button>}
+    </Button>
     <View>{status}</View>
     {items.map(item => <View key={item.serviceName}>
       {item.serviceName} · {item.ip.includes(':') ? '[' + item.ip + ']' : item.ip}:{item.port}

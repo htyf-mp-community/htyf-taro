@@ -1,29 +1,10 @@
-@import "../../../styles/common.scss";
-.contain {
-  display: flex;
-  flex-direction: row;
-  &-left{
-    width: 40vw;
-    &__text {
-      width: 100%;
-      padding: 24px;
-      font-size: 32px;
-    }
-    &__active{
-      background-color: white;
-    }
-  }
-  &-right{
-    width: 60vw;
-    min-height: 100%;
-    background-color: white;
-    &__text {
-      display: flex;
-      flex-direction: row;
-      width: 100%;
-      padding: 24px;
-      font-size: 32px;
-      border-bottom: 1px solid #efefef;
-    }
-  }
-}
+.contain { flex-direction: row; background-color: #f3f6fb; }
+.contain-left { width: 33vw; padding-top: 18px; }
+.contain-left__text { color: #475c7f; font-size: 26px; line-height: 38px; padding: 26px 14px 26px 26px; }
+.contain-left__active { background-color: #fff; color: #264cbd; font-weight: bold; border-left-width: 7px; border-left-color: #3359db; }
+.contain-right { width: 67vw; min-height: 100%; background-color: #fff; }
+.chart-category { flex-direction: row; align-items: center; padding: 32px 28px 24px; background-color: #fff; }
+.chart-heading { flex: 1; color: #132d54; font-weight: 700; font-size: 34px; }
+.chart-total { color: #577093; font-size: 24px; }
+.contain-right__text { flex-direction: row; align-items: center; padding: 28px; border-bottom: 1px solid #e6edf7; }
+.chart-name { color: #233b5b; font-size: 27px; line-height: 40px; flex: 1; margin-right: 14px; }

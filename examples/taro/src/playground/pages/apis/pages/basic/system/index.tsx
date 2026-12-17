@@ -1,5 +1,6 @@
+import FocusedDemo from '../../../../demos/FocusedDemo'
 import { useEffect, useState } from 'react'
-import Taro from '@tarojs/taro'
+import Taro, { useRouter } from '@tarojs/taro'
 import { View, Button } from '@tarojs/components'
 import WorkerPanel from './WorkerPanel'
 import JSONTree from '../../../../components/jsontree'
@@ -26,6 +27,7 @@ function observe (manager: Taro.UpdateManager) {
  * @returns 
  */
 const Index = () => {
+  const { focus } = useRouter().params
   const [info, setInfo] = useState<unknown>({});
   const [manager, setManager] = useState<Taro.UpdateManager>()
   const [version, setVersion] = useState('')
@@ -86,6 +88,7 @@ const Index = () => {
       setInfo(error)
     }
   }
+  if (focus === 'worker') return <FocusedDemo focus={focus}><WorkerPanel /></FocusedDemo>
   return (
     <View className='api-page'>
       <Button

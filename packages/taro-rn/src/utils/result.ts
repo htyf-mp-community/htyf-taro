@@ -1,4 +1,4 @@
-type Callbacks<T> = {
+export type Callbacks<T> = {
   success?: (result: T & { errMsg: string }) => void
   fail?: (error: { errMsg: string }) => void
   complete?: (result: { errMsg: string }) => void

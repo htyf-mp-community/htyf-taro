@@ -1,8 +1,7 @@
 import * as React from 'react'
-import { Animated, Easing, PanResponder, Pressable, StyleSheet, View, useWindowDimensions,
-  type StyleProp, type ViewStyle } from 'react-native'
+import { Animated, Easing, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { QueryContext } from '../../query'
-import { parseStyles } from '../../utils'
+import { viewStyle } from '../../utils'
 import { PanelElements } from '../ShareElement'
 import { Elements } from '../ShareElement/registry'
 import { prepareFlights, Shuttle, type Flight } from '../ShareElement/flight'
@@ -14,15 +13,6 @@ type Props = PageContainerProps & {
   emit: (name: EventName) => void
   onSwipe: () => void
   done: (enter: boolean) => void
-}
-
-function styles (value: Props['customStyle'], width: number): StyleProp<ViewStyle> {
-  if (typeof value !== 'string') return value
-  return Object.fromEntries(Object.entries(parseStyles(value)).map(([key, val]) => {
-    const number = /^(-?(?:\d+\.?\d*|\.\d+))(rpx|px)?$/.exec(val)
-    if (!number) return [key, val]
-    return [key, Number(number[1]) * (number[2] === 'rpx' ? width / 750 : 1)]
-  }))
 }
 
 export default function Container (props: Props) {
@@ -170,11 +160,11 @@ export default function Container (props: Props) {
   return <View ref={root} collapsable={false} onLayout={() => setReady(true)} {...pan.panHandlers}
     style={{ flex: 1, opacity: shown ? 1 : 0, justifyContent: position === 'bottom' ? 'flex-end' : center ? 'center' : 'flex-start' }}>
     {overlay && <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.3)' },
-      styles(props.overlayStyle, width), { opacity: progress }]}>
+      viewStyle(props.overlayStyle, width), { opacity: progress }]}>
       <Pressable testID='page-container-overlay' style={StyleSheet.absoluteFill} onPress={() => emit('onClickOverlay')} />
     </Animated.View>}
     <Animated.View style={[{ width: '100%', backgroundColor: '#fff', overflow: 'hidden' },
-      (center || right) && { height: '100%' }, radius, props.style, styles(props.customStyle, width), motion]}>
+      (center || right) && { height: '100%' }, radius, props.style, viewStyle(props.customStyle, width), motion]}>
       <PanelElements.Provider value={panel}>{props.children}</PanelElements.Provider>
     </Animated.View>
     <View pointerEvents='none' style={[StyleSheet.absoluteFill, { opacity: flying ? 1 : 0 }]}>

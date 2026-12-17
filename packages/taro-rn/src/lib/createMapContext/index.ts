@@ -1,12 +1,47 @@
 import { getMapLocator } from '@htyf-mp/taro-runtime-rn'
-import { Dimensions } from 'react-native'
-import { invoke } from '../../utils/result'
+import { Dimensions, Linking, Platform } from 'react-native'
+import { type Callbacks, invoke } from '../../utils/result'
 import { getLocation } from '../getLocation'
 import { point } from '../mapPoint'
 
 export function createMapContext (id: string) {
   const locate = getMapLocator(id)
+  function change (name: string, opts: Callbacks<object>) {
+    return invoke(name, opts, async () => {
+      await locate.command(name, opts)
+      return {}
+    })
+  }
+  function serviceUnavailable (name: string, opts: Callbacks<object>) {
+    return invoke(name, opts, () => { throw Error('Tencent map layer service not configured') })
+  }
   return {
+    addMarkers: opts => change('addMarkers', opts),
+    removeMarkers: opts => change('removeMarkers', opts),
+    translateMarker: opts => change('translateMarker', opts),
+    moveAlong: opts => change('moveAlong', opts),
+    initMarkerCluster: (opts = {}) => change('initMarkerCluster', opts),
+    on: (event, callback) => { locate.command('on', { event, callback }) },
+    addArc: opts => change('addArc', opts),
+    removeArc: opts => change('removeArc', opts),
+    addGroundOverlay: opts => change('addGroundOverlay', opts),
+    updateGroundOverlay: opts => change('updateGroundOverlay', opts),
+    removeGroundOverlay: opts => change('removeGroundOverlay', opts),
+    setLocMarkerIcon: (opts = { iconPath: '' }) => change('setLocMarkerIcon', opts),
+    setCenterOffset: opts => change('setCenterOffset', opts),
+    openMapApp: opts => invoke('openMapApp', opts, async () => {
+      const { latitude, longitude } = point(opts)
+      const label = encodeURIComponent(opts.destination || '')
+      const pair = latitude + ',' + longitude
+      const url = Platform.OS === 'ios' ? 'maps://?daddr=' + pair + '&q=' + label
+        : 'geo:' + pair + '?q=' + pair + '(' + label + ')'
+      await Linking.openURL(url)
+      return {}
+    }),
+    addCustomLayer: opts => serviceUnavailable('addCustomLayer', opts),
+    removeCustomLayer: opts => serviceUnavailable('removeCustomLayer', opts),
+    addVisualLayer: opts => serviceUnavailable('addVisualLayer', opts),
+    removeVisualLayer: opts => serviceUnavailable('removeVisualLayer', opts),
     getCenterLocation: (opts: Taro.MapContext.GetCenterLocationOption = {}) =>
       invoke('getCenterLocation', opts, async () => (await locate().getCamera()).center),
     getRegion: (opts: Taro.MapContext.GetRegionOption = {}) => invoke('getRegion', opts, async () => {
@@ -46,5 +81,5 @@ export function createMapContext (id: string) {
       invoke('toScreenLocation', opts, () => locate().pointForCoordinate(point(opts))),
     fromScreenLocation: (opts: Taro.MapContext.FromScreenLocationOption) =>
       invoke('fromScreenLocation', opts, () => locate().coordinateForPoint({ x: opts.x, y: opts.y }))
-  } satisfies Partial<Taro.MapContext>
+  } satisfies Taro.MapContext
 }

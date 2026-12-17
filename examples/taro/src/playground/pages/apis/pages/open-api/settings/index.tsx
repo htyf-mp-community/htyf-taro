@@ -1,6 +1,7 @@
+import FocusedDemo from '../../../../demos/FocusedDemo'
 import { View, Text, Button } from '@tarojs/components'
 import { useState } from 'react'
-import Taro from '@tarojs/taro'
+import Taro, { useRouter } from '@tarojs/taro'
 import DeviceVoIPPanel from './DeviceVoIPPanel'
 import SubscriptionPanel from './SubscriptionPanel'
 import UserPanel from './UserPanel'
@@ -15,6 +16,7 @@ const devices = [
 ] as const
 
 export default function Settings () {
+  const { focus } = useRouter().params
   const [setting, setSetting] = useState<unknown>({})
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -38,6 +40,7 @@ export default function Settings () {
       return Taro.getSetting({})
     }, '已允许，可在小程序设置中修改')
   }
+  if (focus === 'subscriptions') return <FocusedDemo focus={focus}><SubscriptionPanel /><DeviceVoIPPanel /></FocusedDemo>
   return (
     <View className='api-page'>
       <View className='api-page__body'>
@@ -51,15 +54,13 @@ export default function Settings () {
           onClick={() => show(async () => (await Taro.chooseInvoiceTitle()).errMsg, '已选择发票抬头')}>选择发票抬头</Button>
         <Button disabled={busy || !Taro.canIUse('chooseLicensePlate')}
           onClick={() => show(async () => (await Taro.chooseLicensePlate()).errMsg, '已选择车牌号')}>选择车牌号</Button>
-        {Taro.canIUse('login') && (
-          <Button disabled={busy} onClick={() => show(async () => {
+        {(!Taro.canIUse('login') || !Taro.canIUse('checkSession')) &&
+          <Text>登录凭证和会话检查需要宿主为当前小程序开通身份服务，并登录账号。</Text>}
+          <Button disabled={busy || !Taro.canIUse('login')} onClick={() => show(async () => {
             const result = await Taro.login({ timeout: 10000 })
             return { received: !!result.code, fromCache: !!result.fromCache }
           }, '登录凭证已隐藏')}>获取登录凭证</Button>
-        )}
-        {Taro.canIUse('checkSession') && (
-          <Button disabled={busy} onClick={() => show(() => Taro.checkSession(), '登录态检查结果')}>检查登录态</Button>
-        )}
+          <Button disabled={busy || !Taro.canIUse('checkSession')} onClick={() => show(() => Taro.checkSession(), '登录态检查结果')}>检查登录态</Button>
         <Text>隐私说明和设备权限分别确认。仅查看说明不会记录同意。</Text>
         <Button disabled={busy || !Taro.canIUse('getPrivacySetting')}
           onClick={() => show(() => Taro.getPrivacySetting(), '当前隐私授权')}>查询隐私授权</Button>

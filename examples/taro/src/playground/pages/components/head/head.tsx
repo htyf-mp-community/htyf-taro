@@ -11,8 +11,10 @@ const Head = (props: HeadProps) => {
 
   return (
     <View className='page-head'>
-      <View className='page-head-title'>{title}</View>
-      <View className='page-head-line' />
+      <View className='page-head-row'>
+        <View className='page-head-line' />
+        <Text className='page-head-title'>{title}</Text>
+      </View>
       {!!desc && (<Text className='page-head-desc'>{desc}</Text>)}
     </View>
   )

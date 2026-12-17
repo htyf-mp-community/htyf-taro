@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Taro, { useDidHide } from '@tarojs/taro'
 import { Button, Text, View } from '@tarojs/components'
+import './index.scss'
 
 const serviceId = 'E3596121-74EF-4312-9885-E0500281C564'
 const characteristicId = 'E3596122-74EF-4312-9885-E0500281C564'
@@ -14,10 +15,11 @@ export default function PeripheralPanel () {
   const [status, setStatus] = useState('')
   const server = useRef<Taro.BLEPeripheralServer | null>(null)
   const generation = useRef(0)
+  const ownsAdapter = useRef(false)
   const connection = useCallback(({ connected }: Taro.onBLEPeripheralConnectionStateChanged.CallbackResult) => {
     if (server.current) setStatus(connected ? '设备已连接' : '设备已断开')
   }, [])
-  const release = useCallback(async () => {
+  const closeServer = useCallback(async () => {
     const instance = server.current
     server.current = null
     if (!instance) return
@@ -35,6 +37,15 @@ export default function PeripheralPanel () {
       await instance.close()
     }
   }, [connection])
+  const release = useCallback(async () => {
+    try { await closeServer() }
+    finally {
+      if (ownsAdapter.current) {
+        ownsAdapter.current = false
+        await Taro.closeBluetoothAdapter({})
+      }
+    }
+  }, [closeServer])
   useEffect(() => () => {
     generation.current++
     void release().catch(() => {})
@@ -59,7 +70,8 @@ export default function PeripheralPanel () {
         return
       }
       await Taro.openBluetoothAdapter({ mode: 'peripheral' })
-      if (!active()) return
+      ownsAdapter.current = true
+      if (!active()) return await release()
       const { server: instance } = await Taro.createBLEPeripheralServer()
       if (!active()) return await instance.close()
       server.current = instance
@@ -100,12 +112,14 @@ export default function PeripheralPanel () {
     }
   }
 
-  return <View className='api-page__body'>
-    <Text>蓝牙外设</Text>
-    <Text>{supported ? '开启后，附近设备可读写同一份临时数据。仅用于测试，请勿写入个人信息。离开本页会关闭服务。' : '当前环境不支持蓝牙外设'}</Text>
-    <Button disabled={!supported || busy} onClick={toggle}>{running ? '停止广播并关闭' : '创建服务并广播'}</Button>
-    {running && <Text>服务 UUID {serviceId}</Text>}
-    {running && <Text>读写特征 UUID {characteristicId}</Text>}
-    {!!status && <Text>{status}</Text>}
+  return <View className='wifi-panel'>
+    <Text className='wifi-title'>蓝牙外设</Text>
+    <Text className='wifi-help'>{supported ? '开启后，附近设备可读写同一份临时数据。仅用于测试，请勿写入个人信息。离开本页会关闭服务。' : '当前环境不支持蓝牙外设'}</Text>
+    <Button className='radio-button' disabled={!supported || busy} onClick={toggle}>{running ? '停止广播并关闭' : '创建服务并广播'}</Button>
+    {!!status && <Text className='wifi-current'>{status}</Text>}
+    <Text className='wifi-help'>另一台设备连接后，可使用以下标识测试读写。操作结果会显示在本页。</Text>
+    <Text className='wifi-help' selectable>服务 UUID {serviceId}</Text>
+    <Text className='wifi-help' selectable>读写特征 UUID {characteristicId}</Text>
+    <Text className='wifi-help'>创建服务时注册读写监听。停止后移除监听、停止广播并关闭服务。</Text>
   </View>
 }

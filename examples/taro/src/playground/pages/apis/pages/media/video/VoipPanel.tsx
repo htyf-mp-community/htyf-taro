@@ -1,3 +1,4 @@
+import { Unavailable } from '../../../../demos/Unavailable.htyf'
 import { useEffect, useRef, useState } from 'react'
 import Taro, { useDidHide } from '@tarojs/taro'
 import { Button, Input, Text, View, VoipRoom } from '@tarojs/components'
@@ -67,7 +68,7 @@ export default function VoipPanel () {
       }
     }
   }, [available])
-  if (!available) return <Text>当前宿主未配置实时通话服务</Text>
+  if (!available) return <Unavailable title='多人通话' reason='需要宿主配置房间服务及入房凭证。入房后才能接收成员、视频、发言和打断事件。' labels={['加入通话', '监听房间事件', '订阅成员视频', '切换通话摄像头', '通话静音', '退出通话']} />
   const enter = async () => {
     if (active.current) return
     let data: Ticket

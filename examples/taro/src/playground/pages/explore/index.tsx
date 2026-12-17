@@ -2,6 +2,9 @@ import { getSystemInfoSync, navigateTo, showActionSheet } from '@tarojs/taro';
 import { loadWeb, loadMini, isWeb, isRN } from '../utils/index';
 
 
+import { View } from '@tarojs/components'
+import { Hero, Section, MenuRow } from '../demos/design'
+import '../demos/design.scss'
 import List from '../components/list/list';
 
 const { platform } = getSystemInfoSync();
@@ -130,8 +133,16 @@ function showInfo({ repository, title, web, mp }) {
 
 export default function Index() {
   return (
-    <>
-
+    <View className='kit-page'>
+      <Hero symbol='chart' title='探索画廊' subtitle='从图表到完整应用' />
+      <Section title='本地示例' />
+      <View className='kit-card'>
+        {[...playList].reverse().map(({data, title}, i) => <MenuRow key={title}
+          icon={title === 'Echarts' ? 'chart' : 'style'} tone={i === 0 ? 3 : 1}
+          title={title === 'Echarts' ? 'ECharts 图表' : title} last={i === playList.length - 1}
+          subtitle={title === 'Echarts' ? '按图表类型对照 SVG 与 Skia' : title === 'Lottie' ? '预览矢量动画的播放效果' : '查看渐变与色彩搭配'}
+          onClick={() => navigateTo({url: data.page})} />)}
+      </View>
       <List
         title="案例"
         data={caseList}
@@ -152,15 +163,6 @@ export default function Index() {
           loadDemo(data);
         }}
       />
-      <List
-        title="探索"
-        data={playList}
-        handleItemClick={data => {
-          navigateTo({
-            url: data.page
-          });
-        }}
-      />
-    </>
-  );
+    </View>
+  )
 }

@@ -1,3 +1,4 @@
+import { getPathFromState } from '@react-navigation/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRouter, getInitOptions } from '../src/router'
 import { hideTabBar, showTabBar, watchTabBarVisibility } from '../src/tabBar'
@@ -7,8 +8,15 @@ import { containerFrame, containerOptions, containerPush, containerRouter, local
 vi.mock('react-native', () => ({}))
 vi.mock('@react-navigation/native', () => ({
   NavigationContainer: 'NavigationContainer',
-  CommonActions: { reset: (state) => ({ type: 'RESET', payload: state }) },
-  StackActions: { push: (name, params) => ({ type: 'PUSH', name, params }), pop: count => ({ type: 'POP', count }) }
+  CommonActions: {
+    reset: (state) => ({ type: 'RESET', payload: state }),
+    navigate: (name, params) => ({ type: 'NAVIGATE', payload: { name, params } })
+  },
+  StackActions: {
+    push: (name, params) => ({ type: 'PUSH', name, params }),
+    pop: count => ({ type: 'POP', count }),
+    popToTop: () => ({ type: 'POP_TO_TOP' })
+  }
 }))
 vi.mock('@react-navigation/stack', () => ({
   createStackNavigator: () => ({ Navigator: 'Stack', Screen: 'Screen' }), CardStyleInterpolators: { forNoAnimation: 'none' }
@@ -201,6 +209,17 @@ describe('HTYF navigation', () => {
     dispatch.mockClear()
     await reLaunch({ url: pages[2].pagePath })
     expect(dispatch).toHaveBeenCalledExactlyOnceWith({ type: 'RESET', payload: { index: 0, routes: [{ name: pages[2].name, params: {} }] } })
+  })
+  it.each([switchTab, reLaunch])('can build the JS stack back link after %s to a tab', async open => {
+    const dispatch = mount()
+    const linking = createRouter(config, {}).props.linking.config
+    for (const query of ['', '?q=a%20b&q=c']) {
+      await open({ url: pages[1].pagePath + query })
+      const action = dispatch.mock.lastCall![0]
+      const tab = action.type === 'RESET' ? action.payload.routes[0] : action.payload
+      expect(tab).toEqual({ name: 'tabNav', params: { screen: pages[1].name, params: query ? { q: ['a b', 'c'] } : {} } })
+      expect(() => getPathFromState({ routes: [tab] }, linking)).not.toThrow()
+    }
   })
 })
 

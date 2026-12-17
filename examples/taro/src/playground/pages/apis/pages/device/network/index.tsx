@@ -1,5 +1,6 @@
-import Taro from "@tarojs/taro";
-import { Button, View } from "@tarojs/components";
+import FocusedDemo from '../../../../demos/FocusedDemo'
+import Taro, { useRouter } from "@tarojs/taro";
+import { Button, Text, View } from "@tarojs/components";
 import { useCallback, useEffect, useState } from "react";
 import UdpPanel from './UdpPanel'
 import TcpPanel from './TcpPanel'
@@ -18,6 +19,7 @@ import "./index.scss";
  * @returns 
  */
 const Index = () => {
+  const { focus } = useRouter().params
   const [networkStatus1, setNetworkStatus1] = useState({});
   const [networkStatus2, setNetworkStatus2] = useState({});
 
@@ -37,14 +39,21 @@ const Index = () => {
     Taro.offNetworkStatusChange(_handleCallback2);
   }, [_handleCallback1, _handleCallback2]);
 
+  const panels = {
+    wifi: <WifiPanel />,
+    beacon: <BeaconPanel />,
+    peripheral: <PeripheralPanel />,
+    nfc: <NfcPanel />,
+    discovery: <ServicePanel />
+  }
+  if (focus && Object.prototype.hasOwnProperty.call(panels, focus)) {
+    return <FocusedDemo focus={focus}>{panels[focus as keyof typeof panels]}</FocusedDemo>
+  }
   return (
     <View className="api-page">
       <View className="api-page__body">
-        <WifiPanel />
-        <BeaconPanel />
-        <PeripheralPanel />
-        <NfcPanel />
-        <ServicePanel />
+        {!focus && Object.values(panels).map((panel, i) => <View key={i}>{panel}</View>)}
+        <Text className='example-header'>网络连接与状态</Text>
         <QualityPanel />
         <TcpPanel />
         <UdpPanel />
@@ -90,10 +99,11 @@ const Index = () => {
           type="primary"
           className="api-page-btn-error"
           onClick={() => {
-            Taro.offNetworkStatusChange();
+            Taro.offNetworkStatusChange(_handleCallback1);
+            Taro.offNetworkStatusChange(_handleCallback2);
           }}
         >
-          Taro.offNetworkStatusChange()
+          取消本页两组监听
         </Button>
         <Button
           type="primary"

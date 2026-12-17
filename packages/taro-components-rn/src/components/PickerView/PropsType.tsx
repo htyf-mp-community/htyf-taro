@@ -1,14 +1,10 @@
-// @ts-ignore
-import { PickerData } from '@ant-design/react-native/lib/picker/PropsType'
-// @ts-ignore
-import { PickerViewProps as __PickerViewProps } from '@ant-design/react-native/lib/picker-view/PickerView'
-import { PickerViewProps as _PickerViewProps } from '@tarojs/components/types/PickerView'
+import type { PickerViewProps as AntProps } from '@ant-design/react-native/lib/picker-view'
+import type { PickerValue } from '@ant-design/react-native/lib/picker-view/PropsType'
+import type { PickerViewProps as TaroProps } from '@tarojs/components/types/PickerView'
 
-// React handles the class component's ref; it is not forwarded to AntPickerView.
-export interface PickerViewProps extends Omit<_PickerViewProps, 'ref'>, __PickerViewProps {
-  data: PickerData[] | PickerData[][]
-  style: any
-  indicatorStyle?: any
-  onChange?: () => void
-  value: any[]
+export interface PickerViewProps extends Omit<TaroProps, 'ref' | 'onChange' | 'indicatorStyle' | 'style'> {
+  data?: AntProps['data']
+  style?: string | AntProps['style']
+  indicatorStyle?: string | AntProps['indicatorStyle']
+  onChange?: (event: { detail: { value: PickerValue[] } }) => void
 }

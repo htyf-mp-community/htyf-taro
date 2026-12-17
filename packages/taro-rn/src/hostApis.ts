@@ -14,7 +14,14 @@ type HostMethods = Omit<typeof Taro, 'getRendererUserAgent' | 'onBLEMTUChange' |
   setBLEMTU (options: { deviceId: string, mtu: number }): Promise<TaroGeneral.BluetoothError & { mtu: number }>
 }
 
+const platformFactories = new Set<string>([
+  'createInferenceSession', 'createMediaAudioPlayer', 'createMediaContainer',
+  'createMediaRecorder', 'createVideoDecoder', 'createVKSession',
+  'isVKSupport', 'getXrFrameSystem', 'getRenderer',
+])
+
 const wechatCallbacks = new Set<string>([
+  'getDeviceBenchmarkInfo', 'getInferenceEnvInfo', 'startLocationUpdateBackground',
   'requestCommonPayment', 'reserveChannelsLive', 'openStickerSetView',
   'openStickerIPView', 'openSingleStickerView', 'openHKOfflinePayView',
   'openOfficialAccountArticle', 'requestMerchantTransfer', 'requestPluginPayment',
@@ -26,7 +33,7 @@ function hostMethod<K extends keyof HostMethods> (key: K): HostMethods[K] {
     const api = hostClient()?.taro as Partial<HostMethods> | undefined
     const method = api?.[key]
     if (typeof method === 'function') return Reflect.apply(method, api, args)
-    if (key === 'getUserCryptoManager' || key === 'createUDPSocket' || key === 'createTCPSocket' || key === 'createWorker' || key === 'preDownloadSubpackage' || key === 'getNFCAdapter' || key === 'getAppAuthorizeSetting' || key === 'getApiCategory' || key === 'postMessageToReferrerMiniProgram' ||
+    if (platformFactories.has(key) || key === 'getUserCryptoManager' || key === 'createUDPSocket' || key === 'createTCPSocket' || key === 'createWorker' || key === 'preDownloadSubpackage' || key === 'getNFCAdapter' || key === 'getAppAuthorizeSetting' || key === 'getApiCategory' || key === 'postMessageToReferrerMiniProgram' ||
       key.endsWith('Sync') || key.startsWith('report') || key === 'createRewardedVideoAd' || key === 'createInterstitialAd' ||
       key === 'createWebAudioContext' || key === 'getBackgroundAudioManager' || key === 'getUpdateManager' || key === 'createCacheManager' ||
       key === 'getLogManager' || key === 'getRealtimeLogManager' || key.startsWith('on') || key.startsWith('off')) throw new Error(key + ':fail not supported')
@@ -48,6 +55,28 @@ export const getRendererUserAgent: typeof Taro.getRendererUserAgent = options =>
   })
 
 // WeChat ecosystem services are supplied per application by the host.
+export const checkIsSoterEnrolledInDevice = hostMethod('checkIsSoterEnrolledInDevice')
+export const checkIsSupportSoterAuthentication = hostMethod('checkIsSupportSoterAuthentication')
+export const createInferenceSession = hostMethod('createInferenceSession')
+export const createMediaAudioPlayer = hostMethod('createMediaAudioPlayer')
+export const createMediaContainer = hostMethod('createMediaContainer')
+export const createMediaRecorder = hostMethod('createMediaRecorder')
+export const createVKSession = hostMethod('createVKSession')
+export const createVideoDecoder = hostMethod('createVideoDecoder')
+export const faceDetect = hostMethod('faceDetect')
+export const getDeviceBenchmarkInfo = hostMethod('getDeviceBenchmarkInfo')
+export const getInferenceEnvInfo = hostMethod('getInferenceEnvInfo')
+export const getRenderer = hostMethod('getRenderer')
+export const getXrFrameSystem = hostMethod('getXrFrameSystem')
+export const initFaceDetect = hostMethod('initFaceDetect')
+export const isVKSupport = hostMethod('isVKSupport')
+export const preloadWebview = hostMethod('preloadWebview')
+export const saveFileToDisk = hostMethod('saveFileToDisk')
+export const setWifiList = hostMethod('setWifiList')
+export const setWindowSize = hostMethod('setWindowSize')
+export const startLocationUpdateBackground = hostMethod('startLocationUpdateBackground')
+export const startSoterAuthentication = hostMethod('startSoterAuthentication')
+export const stopFaceDetect = hostMethod('stopFaceDetect')
 export const addCard = hostMethod('addCard')
 export const authPrivateMessage = hostMethod('authPrivateMessage')
 export const authorizeForMiniProgram = hostMethod('authorizeForMiniProgram')

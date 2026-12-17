@@ -29,8 +29,19 @@ type WeChatOptions<S = {}, F = {}> = {
   complete?: (result: { errMsg: string }) => void
 }
 
+export interface MiniProgramPlatform {
+  /** WeChat-only entries. The XR engine belongs to the host, not the RN renderer. */
+  getDeviceBenchmarkInfo(options?: WeChatOptions<{ benchmarkLevel: number, modelLevel: number }>): void
+  getXrFrameSystem(): object
+}
+
 declare module '@tarojs/taro' {
-  interface TaroStatic {
+  // The upstream declarations omit the asynchronous container results.
+  interface MediaContainer {
+    extractDataSource(option: {source: string}): Promise<MediaTrack[]>
+    export(): Promise<{ tempFilePath: string }>
+  }
+  interface TaroStatic extends MiniProgramPlatform {
     openHKOfflinePayView(options: WeChatOptions & {
       nonceStr: string, package: string, paySign: string, timeStamp: string, signType?: 'SHA1'
     }): void

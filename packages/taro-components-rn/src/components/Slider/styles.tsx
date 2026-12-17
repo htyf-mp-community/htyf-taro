@@ -6,9 +6,12 @@ export default StyleSheet.create({
     alignItems: 'center',
   },
   bar: {
-    flexGrow: 1
+    flex: 1,
+    flexShrink: 1
   },
   info: {
-    marginLeft: 15,
+    marginLeft: 12,
+    minWidth: 36,
+    textAlign: 'right',
   }
 })

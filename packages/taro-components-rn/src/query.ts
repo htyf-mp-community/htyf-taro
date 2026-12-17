@@ -161,19 +161,27 @@ export class QueryScope {
     }
   }
 
-  private maps = new Map<string, MapView>()
+  private maps = new Map<string, { map: MapView, command?: (name: string, options: unknown) => void | Promise<void> }>()
 
-  registerMap (id: string, map: MapView) {
-    this.maps.set(id, map)
-    return () => { if (this.maps.get(id) === map) this.maps.delete(id) }
+  registerMap (id: string, map: MapView, command?: (name: string, options: unknown) => void | Promise<void>) {
+    const entry = { map, command }
+    this.maps.set(id, entry)
+    return () => { if (this.maps.get(id) === entry) this.maps.delete(id) }
   }
 
   mapLocator (id: string) {
-    return () => {
-      const map = this.maps.get(id)
-      if (!map) throw new Error('map component not found')
-      return map
+    const resolve = () => {
+      const entry = this.maps.get(id)
+      if (!entry) throw new Error('map component not found')
+      return entry
     }
+    return Object.assign(() => resolve().map, {
+      command (name: string, options: unknown) {
+        const { command } = resolve()
+        if (!command) throw Error('map controls unavailable')
+        return command(name, options)
+      }
+    })
   }
 
   private audio = new Map<string, AudioController>()

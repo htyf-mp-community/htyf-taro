@@ -73,17 +73,21 @@ export default function Ads () {
     onError: (event: { detail: { errCode: number } }) => setNotice('加载失败 ' + event.detail.errCode),
     onClose: () => { setNotice('广告位已关闭'); setInline(null) }
   }
-  return <View className='ad-demo'>
-    <Text className='ad-heading'>全屏广告</Text>
-    <Text className='ad-status'>{status}</Text>
-    <Button onClick={() => load(true)}>加载激励视频</Button>
-    <Button onClick={() => load(false)}>加载插屏广告</Button>
-    <Button type='primary' disabled={!ready} onClick={show}>展示已加载的广告</Button>
-    <Text className='ad-heading'>页面内广告</Text>
-    <Button onClick={() => choose('banner')}>加载横幅</Button>
-    <Button onClick={() => choose('custom')}>加载自定义广告</Button>
-    <Text className='ad-status'>{notice}</Text>
-    {inline === 'banner' && <Ad key={attempt} unitId='demo-banner' {...events} />}
-    {inline === 'custom' && <AdCustom key={attempt} unitId='demo-custom' {...events} />}
+  return <View className='api-page'>
+    <View className='api-block'>
+      <Text className='api-heading'>全屏广告</Text>
+      <Text className='api-status'>{status}</Text>
+      <Button className='api-alternate' onClick={() => load(true)}>加载激励视频</Button>
+      <Button className='api-alternate' onClick={() => load(false)}>加载插屏广告</Button>
+      <Button className='api-page-btn' type='primary' disabled={!ready} onClick={show}>展示已加载的广告</Button>
+    </View>
+    <View className='api-block'>
+      <Text className='api-heading'>页面内广告</Text>
+      <Button className='api-alternate' onClick={() => choose('banner')}>加载横幅</Button>
+      <Button className='api-alternate' onClick={() => choose('custom')}>加载自定义广告</Button>
+      <Text className='api-status'>{notice}</Text>
+      {inline === 'banner' && <Ad key={attempt} unitId='demo-banner' {...events} />}
+      {inline === 'custom' && <AdCustom key={attempt} unitId='demo-custom' {...events} />}
+    </View>
   </View>
 }

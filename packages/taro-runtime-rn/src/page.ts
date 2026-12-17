@@ -205,7 +205,9 @@ function onDimensionsChange ({ window }: { window: ReturnType<typeof Dimensions.
 
 export function subscribePageEvents () {
   const client = (globalThis as { __DGZ_GLOBAL_CURRENT_MP_CLIENT__?: NavigationClient }).__DGZ_GLOBAL_CURRENT_MP_CLIENT__
-  let foreground = !['background', 'inactive'].includes(AppState.currentState)
+  // iOS enters inactive while presenting Core NFC and other system sheets.
+  // Preserve the previous visibility until the app actually enters or leaves the background.
+  let foreground = AppState.currentState !== 'background'
   let covered = false
   let pending: Reentry | undefined
   function update (active: boolean, hidden: boolean, entry?: Reentry) {
@@ -223,7 +225,7 @@ export function subscribePageEvents () {
   }
   const release = client?.subscribeMiniProgramVisibility?.(entry => update(foreground, !entry, entry))
   const state = AppState.addEventListener('change', next => {
-    if (next === 'active' || next === 'inactive' || next === 'background') update(next === 'active', covered)
+    if (next === 'active' || next === 'background') update(next === 'active', covered)
   })
   const size = Dimensions.addEventListener('change', onDimensionsChange)
   return () => {

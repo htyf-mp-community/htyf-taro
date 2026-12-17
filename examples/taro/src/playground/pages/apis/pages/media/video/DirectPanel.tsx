@@ -1,3 +1,4 @@
+import { Unavailable } from '../../../../demos/Unavailable.htyf'
 import { useEffect, useRef, useState } from 'react'
 import Taro, { useDidHide } from '@tarojs/taro'
 import { Button, Input, Text, View } from '@tarojs/components'
@@ -27,7 +28,7 @@ export default function DirectPanel () {
     wait(false)
     show('来电已关闭')
   })
-  if (!available) return <Text>当前宿主未开通双人通话或账号未登录</Text>
+  if (!available) return <Unavailable title='双人通话' reason='当前宿主未开通双人通话或账号未登录。' labels={['开启来电', '发起语音通话', '发起视频通话']} />
   const toggle = async () => {
     const task = ++version.current
     wait(true)

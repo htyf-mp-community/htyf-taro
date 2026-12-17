@@ -56,8 +56,10 @@ function BackgroundFetch () {
           show(result.token ? '已设置登录态' : '未设置登录态')
         } catch { show('未读取到登录态') }
       }}>检查登录态</Button>
-      <Button onClick={() => read('pre')}>读取预拉取缓存</Button>
-      <Button onClick={() => read('periodic')}>读取周期缓存</Button>
+      {(!Taro.canIUse('getBackgroundFetchData.object.fetchType.pre') || !Taro.canIUse('getBackgroundFetchData.object.fetchType.periodic')) &&
+        <Text>灰色缓存项需宿主注册对应的后台拉取服务，仅保存登录态不能启用拉取。</Text>}
+      <Button disabled={!Taro.canIUse('getBackgroundFetchData.object.fetchType.pre')} onClick={() => read('pre')}>读取预拉取缓存</Button>
+      <Button disabled={!Taro.canIUse('getBackgroundFetchData.object.fetchType.periodic')} onClick={() => read('periodic')}>读取周期缓存</Button>
       <Text>{message}</Text>
     </View>
   )

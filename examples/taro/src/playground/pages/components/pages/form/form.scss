@@ -7,12 +7,12 @@
 .example-body {
   &__radio-group {
     &-item {
-      margin-right: 40px;
+      min-height: 82px;
       display: flex;
       flex-direction: row;
       align-items: center;
       &-text {
-        color: #333333;
+        font-size: 28px; color: #223957;
         margin-left: 20px;
       }
     }
@@ -22,9 +22,9 @@
       display: flex;
       flex-direction: row;
       align-items: center;
-      margin-right: 40px;
+      min-height: 82px;
       &-text {
-        color: #333333;
+        font-size: 28px; color: #223957;
         margin-left: 20px;
       }
     }
@@ -33,10 +33,12 @@
 
 .example-input-example-body {
   background-color: white;
-  margin-left: -40px;
-  margin-right: -40px;
-  padding: 20px;
+  border-radius: 24px;
+  padding: 24px;
 }
 .form-switch {
   margin: 0 auto;
 }
+
+.form-submit { background-color: #3457cc; border-radius: 22px; width: 58%; }
+.form-reset { background-color: #eaf0ff; border-radius: 22px; width: 36%; }

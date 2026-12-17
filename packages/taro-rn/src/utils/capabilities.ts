@@ -119,6 +119,9 @@ const fields: Record<string, readonly string[]> = {
   'MapContext.getSkew': [], 'MapContext.getRotate': [], 'MapContext.moveToLocation': [],
   'MapContext.includePoints': [], 'MapContext.setBoundary': [], 'MapContext.toScreenLocation': [],
   'MapContext.fromScreenLocation': [],
+  ...Object.fromEntries(('setLocMarkerIcon translateMarker moveAlong setCenterOffset addGroundOverlay updateGroundOverlay ' +
+    'removeGroundOverlay addArc removeArc openMapApp addMarkers removeMarkers initMarkerCluster on')
+    .split(' ').map(name => ['MapContext.' + name, []])),
   'choosePoi.object.success': [], 'choosePoi.object.fail': [], 'choosePoi.object.complete': [],
   'choosePoi.success.type': ['1', '2'], 'choosePoi.success.city': [], 'choosePoi.success.name': [],
   'choosePoi.success.address': [], 'choosePoi.success.latitude': [], 'choosePoi.success.longitude': [],

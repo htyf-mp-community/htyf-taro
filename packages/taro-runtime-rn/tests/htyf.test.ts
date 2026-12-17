@@ -244,6 +244,43 @@ it('binds the initial page to its hooks before focus and releases them after unl
   expect(Current.page).toBeNull()
 })
 
+it('keeps the page visible under a Core NFC sheet and hides it only on background', () => {
+  const Entry = createReactNativeApp(() => null, { appConfig: {}, pageList: [{ pagePath: '/pages/repeated' }] } as any, null)
+  const root = new Entry({})
+  const screen = makePage('nfc')
+  const stopDiscovery = vi.fn(), resume = vi.fn()
+  injectPageInstance({ componentDidHide: [stopDiscovery], componentDidShow: [resume] } as any, screen.pageId)
+  const hide = vi.fn(), show = vi.fn()
+  onAppHide(hide)
+  onAppShow(show)
+  screen.componentDidMount()
+  root.componentDidMount()
+  resume.mockClear()
+  show.mockClear()
+  try {
+    nativeState.change('inactive')
+    nativeState.change('active')
+    expect(stopDiscovery).not.toHaveBeenCalled()
+    expect(hide).not.toHaveBeenCalled()
+    expect(resume).not.toHaveBeenCalled()
+    expect(show).not.toHaveBeenCalled()
+
+    nativeState.change('inactive')
+    nativeState.change('background')
+    nativeState.change('inactive')
+    expect(stopDiscovery).toHaveBeenCalledOnce()
+    expect(hide).toHaveBeenCalledOnce()
+    expect(resume).not.toHaveBeenCalled()
+    expect(show).not.toHaveBeenCalled()
+    nativeState.change('active')
+    expect(resume).toHaveBeenCalledOnce()
+    expect(show).toHaveBeenCalledOnce()
+  } finally {
+    root.componentWillUnmount()
+    screen.componentWillUnmount()
+  }
+})
+
 it('merges the native foreground and child window lifecycle, preserving the original caller', () => {
   let notify!: (entry?: object) => void
   const release = vi.fn()
@@ -503,6 +540,7 @@ it('captures the visible page on background and shutdown, keeping exit data out 
   first.onFocusChange()
   expect(callback).not.toHaveBeenCalled()
   nativeState.change('inactive')
+  expect(callback).not.toHaveBeenCalled()
   nativeState.change('background')
   expect(callback).toHaveBeenCalledTimes(1)
   expect(port.save).toHaveBeenCalledWith({ path: 'pages/order', query: { id: '42' }, data: { step: 1 }, expireTimeStamp: end })

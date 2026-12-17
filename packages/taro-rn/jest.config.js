@@ -1,3 +1,6 @@
+// Match the SDK integration runner even when invoked from a development shell.
+process.env.NODE_ENV = 'test'
+
 module.exports = {
   preset: 'jest-expo',
   testEnvironment: 'node',

@@ -1,6 +1,6 @@
-import { View } from '@tarojs/components';
+import { Button, View } from '@tarojs/components';
 import { setNavigationBarTitle } from '@tarojs/taro';
-// import 'echarts/extension/bmap/bmap';
+import { loadWeb } from '../../../../utils/index';
 import { useEffect } from 'react';
 import Chart from '../../echarts';
 import '../style.scss';
@@ -12,7 +12,7 @@ import '../style.scss';
 export default function Index() {
   useEffect(() => {
     setNavigationBarTitle({
-      title: '地图暂不支持'
+      title: '城市空气质量'
     });
   }, []);
   const data = [
@@ -413,203 +413,21 @@ export default function Index() {
     return res;
   };
   const option = {
-    title: {
-      text: '全国主要城市空气质量 - 百度地图',
-      subtext: 'data from PM25.in',
-      sublink: 'http://www.pm25.in',
-      left: 'center'
-    },
-    tooltip: {
-      trigger: 'item'
-    },
-    bmap: {
-      center: [104.114129, 37.550339],
-      zoom: 5,
-      roam: true,
-      mapStyle: {
-        styleJson: [
-          {
-            featureType: 'water',
-            elementType: 'all',
-            stylers: {
-              color: '#d1d1d1'
-            }
-          },
-          {
-            featureType: 'land',
-            elementType: 'all',
-            stylers: {
-              color: '#f3f3f3'
-            }
-          },
-          {
-            featureType: 'railway',
-            elementType: 'all',
-            stylers: {
-              visibility: 'off'
-            }
-          },
-          {
-            featureType: 'highway',
-            elementType: 'all',
-            stylers: {
-              color: '#fdfdfd'
-            }
-          },
-          {
-            featureType: 'highway',
-            elementType: 'labels',
-            stylers: {
-              visibility: 'off'
-            }
-          },
-          {
-            featureType: 'arterial',
-            elementType: 'geometry',
-            stylers: {
-              color: '#fefefe'
-            }
-          },
-          {
-            featureType: 'arterial',
-            elementType: 'geometry.fill',
-            stylers: {
-              color: '#fefefe'
-            }
-          },
-          {
-            featureType: 'poi',
-            elementType: 'all',
-            stylers: {
-              visibility: 'off'
-            }
-          },
-          {
-            featureType: 'green',
-            elementType: 'all',
-            stylers: {
-              visibility: 'off'
-            }
-          },
-          {
-            featureType: 'subway',
-            elementType: 'all',
-            stylers: {
-              visibility: 'off'
-            }
-          },
-          {
-            featureType: 'manmade',
-            elementType: 'all',
-            stylers: {
-              color: '#d1d1d1'
-            }
-          },
-          {
-            featureType: 'local',
-            elementType: 'all',
-            stylers: {
-              color: '#d1d1d1'
-            }
-          },
-          {
-            featureType: 'arterial',
-            elementType: 'labels',
-            stylers: {
-              visibility: 'off'
-            }
-          },
-          {
-            featureType: 'boundary',
-            elementType: 'all',
-            stylers: {
-              color: '#fefefe'
-            }
-          },
-          {
-            featureType: 'building',
-            elementType: 'all',
-            stylers: {
-              color: '#d1d1d1'
-            }
-          },
-          {
-            featureType: 'label',
-            elementType: 'labels.text.fill',
-            stylers: {
-              color: '#999999'
-            }
-          }
-        ]
-      }
-    },
-    series: [
-      {
-        name: 'pm2.5',
-        type: 'scatter',
-        coordinateSystem: 'bmap',
-        data: convertData(data),
-        symbolSize: function(val) {
-          return val[2] / 10;
-        },
-        encode: {
-          value: 2
-        },
-        label: {
-          formatter: '{b}',
-          position: 'right',
-          show: false
-        },
-        emphasis: {
-          label: {
-            show: true
-          }
-        }
-      },
-      {
-        name: 'Top 5',
-        type: 'effectScatter',
-        coordinateSystem: 'bmap',
-        data: convertData(
-          data
-            .sort(function(a, b) {
-              return b.value - a.value;
-            })
-            .slice(0, 6)
-        ),
-        symbolSize: function(val) {
-          return val[2] / 10;
-        },
-        encode: {
-          value: 2
-        },
-        showEffectOn: 'render',
-        rippleEffect: {
-          brushType: 'stroke'
-        },
-        label: {
-          formatter: '{b}',
-          position: 'right',
-          show: true
-        },
-        itemStyle: {
-          shadowBlur: 10,
-          shadowColor: '#333'
-        },
-        emphasis: {
-          scale: true
-        },
-        zlevel: 1
-      }
-    ]
+    animation: false,
+    grid: { left: 40, right: 48, top: 42, bottom: 36 },
+    xAxis: { type: 'value', name: '经度', scale: true },
+    yAxis: { type: 'value', name: '纬度', scale: true },
+    tooltip: { trigger: 'item' },
+    series: [{
+      type: 'scatter',
+      data: convertData(data),
+      symbolSize: ([, , pm]: number[]) => Math.min(22, 4 + pm / 14),
+      itemStyle: { color: '#087e83', opacity: 0.65 }
+    }]
   };
-
-  return (
-    <View>
-      <View className="header">地图暂时无法支持。</View>
-      {/* <View className="body">
-        <Chart option={option} />
-      </View> */}
-    </View>
-  );
+  return <View>
+    <View className='header'>城市空气质量 · 历史样本，圆点越大表示 PM2.5 越高</View>
+    <Chart option={option} />
+    <Button onClick={() => loadWeb({ url: 'https://echarts.apache.org/examples/zh/editor.html?c=effectScatter-bmap', title: '城市空气质量' })}>打开百度地图 Web 示例</Button>
+  </View>
 }

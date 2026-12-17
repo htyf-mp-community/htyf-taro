@@ -7,12 +7,14 @@
  */
 import { Component } from 'react'
 import Taro from '@tarojs/taro';
-import { View, Image, Text } from '@tarojs/components';
-import taroVersion from '@htyf-mp/taro-rn/package.json';
+import { View, Text } from '@tarojs/components';
+import adapter from '@htyf-mp/taro-rn/package.json';
+import { dependencies } from '../../../../package.json';
 import rnVersion from 'react-native/package.json';
 import { isWeb, isRN, loadWeb, loadMini, loadRn } from "../utils/index";
 import List from '../components/list/list';
-import logoPng from "../../assets/common/taro_logo.jpg";
+import { Hero, MenuRow, Section } from '../demos/design'
+import '../demos/design.scss'
 import './index.scss';
 
 const { version: playgroundVersion, platform } = Taro.getSystemInfoSync()
@@ -106,19 +108,17 @@ const linksList = isRN ? [linkSource, linkSite, linkPrivacy] : [linkSource, link
 export default class Index extends Component<any, any> {
   render() {
     return (
-      <View className='page'>
-
-        <View className='page-header'>
-          <Image
-            src={logoPng}
-            className='page-header-img'
-          />
-          <View className='page-header-desc'>
-            Taro 是一个开放式跨端跨框架解决方案，支持使用 React/Vue/Nerv 等框架来开发 微信 / 京东 / 百度 / 支付宝 / 字节跳动 / QQ 小程序 / H5 / RN 等应用。
-          </View>
+      <View className='kit-page'>
+        <Hero title='关于示例' subtitle='Taro · React Native' symbol='info' />
+        <Section title='当前环境' />
+        <View className='kit-card'>
+          <MenuRow icon='device' tone={1} title={'Taro ' + dependencies['@tarojs/taro']} last
+            subtitle={'React Native ' + rnVersion.version + (isHermes ? ' · Hermes' : '')}
+            onClick={() => Taro.navigateTo({ url: '/playground/pages/about/dep' })} />
         </View>
+        <Text className='kit-detail'>红糖适配器 {adapter.version} · 宿主 {playgroundVersion} · {platform}</Text>
         <List
-          title='版本信息'
+          title='Taro Playground 原版'
           data={versionList.map(item => {
             return {
               title: item.name,
@@ -139,17 +139,6 @@ export default class Index extends Component<any, any> {
             linksList[index].onPress()
           }}
         />
-        {isRN ? <View className='page-footer' onClick={() => {
-          Taro.navigateTo({
-            url: '/playground/pages/about/dep'
-          })
-        }}
-        >
-          <Text className='page-footer-text'>Taro: {taroVersion.version}, React Native: {rnVersion.version}, Taro Playground: {playgroundVersion}</Text>
-          {isHermes && <Text className='page-footer-text'>Engine: Hermes</Text>}
-        </View> : <View className='page-footer'>
-          <Text className='page-footer-text'>Taro: {taroVersion.version}</Text>
-        </View>}
       </View>
     )
   }

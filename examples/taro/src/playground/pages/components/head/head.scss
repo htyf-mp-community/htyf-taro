@@ -1,26 +1,6 @@
 @import "../../../styles/common.scss";
-.page-head {
-  padding: 60px 50px 80px;
-  text-align: center;
-  align-self: center;
-}
-
-.page-head-title {
-  //display: inline-block;
-  padding: 0 40px 20px 40px;
-  font-size: 32px;
-  color: #bebebe;
-}
-
-.page-head-desc {
-  padding-top: 20px;
-  color: #9b9b9b;
-  font-size: 32px;
-}
-
-.page-head-line {
-  margin: 0 auto;
-  width: 150px;
-  height: 2px;
-  background-color: #d8d8d8;
-}
+.page-head { padding: 34px 34px 30px; }
+.page-head-row { flex-direction: row; align-items: center; }
+.page-head-title { flex: 1; font-size: 40px; font-weight: 700; line-height: 54px; color: #142848; }
+.page-head-desc { margin: 14px 0 0 22px; font-size: 26px; line-height: 40px; color: #586e8e; }
+.page-head-line { width: 8px; height: 36px; border-radius: 4px; margin-right: 14px; background-color: #3b60db; }

@@ -3,13 +3,18 @@ import Chart from '../../echarts';
 export default function Radar() {
   const option = {
     title: {
+      left: 'center',
       text: 'Basic Radar Chart'
     },
     legend: {
+      top: 30,
       data: ['Allocated Budget', 'Actual Spending']
     },
     radar: {
-      // shape: 'circle',
+      center: ['50%', '58%'],
+      radius: '53%',
+      axisNameGap: 8,
+      axisName: { formatter: (name: string) => name.replace(' ', '\n') },
       indicator: [
         { name: 'Sales', max: 6500 },
         { name: 'Administration', max: 16000 },

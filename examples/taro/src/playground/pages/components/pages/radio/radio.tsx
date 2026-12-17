@@ -3,57 +3,10 @@ import { View, Radio, Label, RadioGroup } from "@tarojs/components";
 import Header from "../../head/head";
 import "./radio.scss";
 
-interface RadioItem {
-  value: string
-  text: string,
-  checked: boolean
-}
-
-const initList: RadioItem[] = [
-  {
-    value: "美国",
-    text: "美国",
-    checked: false
-  },
-  {
-    value: "中国",
-    text: "中国",
-    checked: true
-  },
-  {
-    value: "巴西",
-    text: "巴西",
-    checked: false
-  },
-  {
-    value: "日本",
-    text: "日本",
-    checked: false
-  },
-  {
-    value: "英国",
-    text: "英国",
-    checked: false
-  },
-  {
-    value: "法国",
-    text: "法国",
-    checked: false
-  }
-];
+const countries = ['美国', '中国', '巴西', '日本', '英国', '法国']
 
 const Index = () => {
-  const [slctValue, setSlctValue] = useState('中国');
-  const [list, setList] = useState<RadioItem[]>(initList);
-
-  const radioChange = e => {
-    const tmp = list.map(item => {
-      item.checked = item.value == e.detail.value;
-      return item;
-    });
-    setList(tmp);
-    setSlctValue(e.detail.value);
-  }
+  const [selected, setSelected] = useState('中国')
 
   return (
     <View className="components-page">
@@ -76,18 +29,18 @@ const Index = () => {
           <View className="example-header">推荐展示样式</View>
           <View className="example-body">
             <View className="example-body__select-box">
-              选中的值是: {slctValue}
+              选中的值是: {selected}
             </View>
             <View className="example-body__radios">
-              <RadioGroup onChange={radioChange}>
-                {list.map((item: RadioItem) => {
+              <RadioGroup onChange={e => setSelected(e.detail.value)}>
+                {countries.map(country => {
                   return (
-                    <Label className="example-body__radios-item" key={item.value}>
+                    <Label className="example-body__radios-item" key={country}>
                       <Radio
-                        value={item.value}
-                        checked={item.checked}
+                        value={country}
+                        checked={country === selected}
                       >
-                        {item.text}
+                        {country}
                       </Radio>
                     </Label>
                   );

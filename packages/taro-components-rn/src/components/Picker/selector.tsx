@@ -67,23 +67,11 @@ export default class Selector extends React.Component<SelectorProps, SelectorSta
     return ret
   }
 
-  onChange = (): void => {
+  onChange = (values: any[]): void => {
     const { onChange = noop } = this.props
-    const { value } = this.state
+    const value = Math.max(0, this.state.range.findIndex((item: any) => item.value === values[0]))
     onChange({ detail: { value } })
-    this.setState({ isInOnChangeUpdate: true })
-  }
-
-  onPickerChange = (value: any[]): void => {
-    const { range } = this.state
-    let selectedIndex = 0
-    for (let i = 0; i < range.length; i++) {
-      if (range[i].value === value[0]) {
-        selectedIndex = i
-        break
-      }
-    }
-    this.setState({ value: selectedIndex })
+    this.setState({ value, isInOnChangeUpdate: true })
   }
 
   onOk = (): void => {
@@ -121,7 +109,6 @@ export default class Selector extends React.Component<SelectorProps, SelectorSta
         itemStyle={itemStyle}
         indicatorStyle={indicatorStyle}
         onChange={this.onChange}
-        onPickerChange={this.onPickerChange}
         onOk={this.onOk}
         onVisibleChange={this.onVisibleChange}
         disabled={disabled}

@@ -1,29 +1,19 @@
-.program-demo {
-  padding: 0 32px 48px;
-}
-.program-heading {
-  color: #193731;
-  font-size: 36px;
-  font-weight: bold;
-  margin-top: 42px;
-  margin-bottom: 16px;
-}
-.program-status {
-  color: #416058;
-  font-size: 28px;
-  line-height: 42px;
-  margin-bottom: 16px;
-}
+@import "../../../../../styles/common.scss";
+
 .program-input {
-  padding: 16px;
-  font-size: 28px;
-  background-color: #f3f6f5;
-  border-radius: 12px;
-  margin-bottom: 20px;
+  padding: 0 22px;
+  font-size: 27px;
+  color: #1b3253;
+  background-color: #f9fbff;
+  border: 2px solid #d9e2f0;
+  border-radius: 20px;
+  height: 94px;
+  margin-bottom: 16px;
 }
 .program-link {
-  color: #007454;
-  font-size: 30px;
+  color: #294dbc;
+  font-size: 28px;
+  font-weight: 600;
   text-align: center;
-  padding: 20px;
+  padding: 24px;
 }

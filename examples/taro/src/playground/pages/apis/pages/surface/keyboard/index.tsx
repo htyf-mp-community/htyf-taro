@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Taro from '@tarojs/taro';
 import { View, Button, Text, Input } from '@tarojs/components';
 
@@ -11,17 +11,19 @@ import './index.scss'
 const Index = () => {
   const [value, setValue] = useState('');
 
-  const _handleCallback1 = useCallback((res) => {
-    console.log("回调函数 C1", res);
-  }, []);
-
-  const _handleCallback2 = useCallback((res) => {
-    console.log("回调函数 C2", res);
-  }, []);
+  const [first, setFirst] = useState('未监听')
+  const [second, setSecond] = useState('未监听')
+  const _handleCallback1 = useCallback(({ height }) => setFirst(height + ' px'), [])
+  const _handleCallback2 = useCallback(({ height }) => setSecond(height + ' px'), [])
+  useEffect(() => () => {
+    Taro.offKeyboardHeightChange(_handleCallback1)
+    Taro.offKeyboardHeightChange(_handleCallback2)
+  }, [_handleCallback1, _handleCallback2])
 
   return (
     <View className="api-page">
       <View className="api-page__body">
+        <Text>键盘高度 · C1 {first}　C2 {second}</Text>
         <View className='common-border'>
           <View className='input-wrap'>
             <Text className='input-wrap-text'>输入框: </Text>
@@ -48,6 +50,7 @@ const Index = () => {
           className="api-page-btn-success"
           onClick={() => {
             Taro.onKeyboardHeightChange(_handleCallback1);
+            setFirst('等待键盘变化')
           }}
         >Taro.onKeyboardHeightChange(C1)</Button>
         <Button
@@ -55,6 +58,7 @@ const Index = () => {
           className="api-page-btn-success"
           onClick={() => {
             Taro.onKeyboardHeightChange(_handleCallback2);
+            setSecond('等待键盘变化')
           }}
         >Taro.onKeyboardHeightChange(C2)</Button>
         <Button
@@ -62,6 +66,7 @@ const Index = () => {
           className="api-page-btn-warning"
           onClick={() => {
             Taro.offKeyboardHeightChange(_handleCallback1);
+            setFirst('已取消')
           }}
         >Taro.offKeyboardHeightChange(C1)</Button>
         <Button
@@ -69,15 +74,19 @@ const Index = () => {
           className="api-page-btn-warning"
           onClick={() => {
             Taro.offKeyboardHeightChange(_handleCallback2);
+            setSecond('已取消')
           }}
         >Taro.offKeyboardHeightChange(C2)</Button>
         <Button
           type="primary"
           className="api-page-btn-error"
           onClick={() => {
-            Taro.offKeyboardHeightChange();
+            Taro.offKeyboardHeightChange(_handleCallback1)
+            Taro.offKeyboardHeightChange(_handleCallback2)
+            setFirst('已取消')
+            setSecond('已取消')
           }}
-        >Taro.offKeyboardHeightChange()</Button>
+        >取消本页两组监听</Button>
       </View>
     </View>
   )
