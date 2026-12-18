@@ -68,3 +68,15 @@
 .demo-control { min-width: 130px; min-height: 86px; padding: 14px 18px; margin: 6px; flex-grow: 1; border-radius: 18px; background-color: #eaf0ff; color: #2546aa; font-size: 26px; }
 .demo-control-active { background-color: #3158d5; color: #fff; }
 .demo-control-off { background-color: #eff2f6; color: #657186; }
+
+.ble-heading { flex-direction: row; align-items: center; justify-content: space-between; }
+.ble-mode, .ble-online { font-size: 22px; font-weight: 600; padding: 7px 16px; border-radius: 18px; }
+.ble-mode { background-color: #edf2ff; color: #3455ab; }
+.ble-online { background-color: #def7ee; color: #06634e; }
+.ble-code { align-items: center; padding: 18px 0; }
+.ble-token { font-size: 28px; font-weight: 600; color: #18386a; }
+.ble-sent, .ble-received { margin-top: 16px; padding: 18px 22px; border-radius: 22px; max-width: 92%; }
+.ble-sent { align-self: flex-end; background-color: #e6edff; border-top-right-radius: 4px; }
+.ble-received { align-self: flex-start; background-color: #e0f5ee; border-top-left-radius: 4px; }
+.ble-label { color: #435977; font-size: 22px; }
+.ble-message { margin-top: 6px; color: #13284b; font-size: 28px; line-height: 40px; }

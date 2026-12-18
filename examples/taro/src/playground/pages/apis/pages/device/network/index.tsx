@@ -1,4 +1,5 @@
 import FocusedDemo from '../../../../demos/FocusedDemo'
+import { featureURL } from '../../../../demos/catalog'
 import Taro, { useRouter } from "@tarojs/taro";
 import { Button, Text, View } from "@tarojs/components";
 import { useCallback, useEffect, useState } from "react";
@@ -47,7 +48,12 @@ const Index = () => {
     discovery: <ServicePanel />
   }
   if (focus && Object.prototype.hasOwnProperty.call(panels, focus)) {
-    return <FocusedDemo focus={focus}>{panels[focus as keyof typeof panels]}</FocusedDemo>
+    return <FocusedDemo focus={focus}>
+      {focus === 'peripheral' && <Button className='demo-control' onClick={() => Taro.navigateTo({ url: featureURL('ble') })}>
+        双机扫码连接与收发
+      </Button>}
+      {panels[focus as keyof typeof panels]}
+    </FocusedDemo>
   }
   return (
     <View className="api-page">

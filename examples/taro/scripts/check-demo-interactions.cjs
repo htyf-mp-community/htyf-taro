@@ -33,6 +33,7 @@ module.exports = async function checkInteractions(source, load, catalog) {
   imports['./archiveSamples.htyf'] = read('demos/archiveSamples.htyf.ts')
   imports['./mapSample.htyf'] = read('demos/mapSample.htyf.ts')
   imports['./fileMethods.htyf'] = read('demos/fileMethods.htyf.ts')
+  imports['./bleProtocol'] = read('demos/bleProtocol.ts')
 
   // Exercise JSX handlers across renders, preserving hook state and effect cleanups.
   function mount(file, name = 'default', props = {}) {
@@ -56,6 +57,9 @@ module.exports = async function checkInteractions(source, load, catalog) {
       }
     }
     const extra = { react }
+    if (name === 'Bluetooth') {
+      extra['./shared'] = { ...read('demos/shared.tsx', { react }), Action: 'Action', Field: 'Field' }
+    }
     if (file.startsWith('apis/pages/surface/')) {
       extra['../useDemoRefresh'] = read('apis/pages/surface/useDemoRefresh.ts', { react })
     }
@@ -241,6 +245,11 @@ module.exports = async function checkInteractions(source, load, catalog) {
     async closeBLEConnection() { bleLog.push('disconnected') }
   })
   const ble = mount('demos/devices.tsx', 'Bluetooth')
+  const pins = []
+  let confirm = false
+  taro.showModal = async () => ({ confirm })
+  taro.arrayBufferToBase64 = value => Buffer.from(value).toString('base64')
+  taro.makeBluetoothPair = async opts => pins.push(opts)
   await assert.rejects(ble.click('打开蓝牙适配器'), /10001/)
   ble.render()
   assert(ble.rows.find(r => r.label === '开始搜索设备').disabled)
@@ -250,11 +259,35 @@ module.exports = async function checkInteractions(source, load, catalog) {
     '断开连接', '关闭蓝牙适配器']) {
     await ble.click(label)
     ble.render()
+    if (label === target.deviceId) {
+      const input = value => {
+        ble.rows.find(r => r.password).onInput({ detail: { value } })
+        ble.render()
+      }
+      const disabled = () => ble.rows.find(r => r.label === '发起配对').disabled
+      for (const invalid of ['', '12345678901234567', '一二三四五六']) {
+        input(invalid)
+        assert(disabled())
+      }
+      input('0007')
+      await ble.click('发起配对')
+      assert.equal(pins.length, 0)
+      confirm = true
+      for (const value of ['0007', '一二三四五0']) {
+        input(value)
+        await ble.click('发起配对')
+        ble.render()
+        assert.deepEqual(pins.at(-1), { deviceId: target.deviceId, pin: Buffer.from(value).toString('base64') })
+        assert.equal(ble.rows.find(r => r.password).value, '')
+        assert(disabled())
+      }
+    }
   }
   ble.unmount()
   assert.equal(found, null)
   assert.equal(changed, null)
   assert.deepEqual(bleLog, ['closed', 'stopped', 'connected', 'read', true, false, 'disconnected', 'closed'])
+  await require('./check-ble-link.cjs')(read, imports['./bleProtocol'])
 
   const checkVideo = track('createVideoContext')
   const edits = []

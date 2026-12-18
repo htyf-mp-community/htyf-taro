@@ -4,6 +4,8 @@ import { mapImage } from './mapSample.htyf'
 import { featureURL } from './catalog'
 import { Input, Map, Text, View } from '@tarojs/components'
 import { Action, Actions, confirmAction, Field, Hint, Listen } from './shared'
+import BluetoothLink from './BluetoothLink'
+import { byteLength, utf8 } from './bleProtocol'
 import './index.scss'
 
 export function Device() {
@@ -149,6 +151,7 @@ export function MapDemo() {
 }
 
 export function Bluetooth() {
+  const [linkActive, setLinkActive] = useState(false)
   const [deviceId, device] = useState('')
   const [serviceId, service] = useState('')
   const [characteristicId, characteristic] = useState('')
@@ -162,6 +165,8 @@ export function Bluetooth() {
   const session = useRef({ open: false, searching: false, connected: '', live: true, pending: false }).current
   const target = { deviceId, serviceId, characteristicId }
   const supported = Taro.canIUse('openBluetoothAdapter')
+  const pairing = Taro.canIUse('makeBluetoothPair')
+  const validPin = !!pin && byteLength(pin) <= 16
   const connected = !!deviceId && connection === deviceId
   const selected = connected && !!serviceId && !!characteristicId
   const found = useRef((e: Taro.onBluetoothDeviceFound.CallbackResult) => {
@@ -243,9 +248,11 @@ export function Bluetooth() {
     }
   }
   return <>
+    <BluetoothLink blocked={busy || session.open} onActive={setLinkActive} />
+    {!linkActive && <>
     <View className='demo-card'>
-      <Text className='demo-link'>蓝牙模式</Text>
-      <Hint>本页作为中心设备扫描和连接。需要模拟外设或查找信标时，可切换到下面两项。</Hint>
+      <Text className='demo-link'>手动调试</Text>
+      <Hint>下方可手动搜索、连接和读写设备，也可切换至外设或信标模式。</Hint>
       {action('蓝牙外设与广播', other('peripheral'))}
       {action('iBeacon 蓝牙信标', other('beacon'))}
     </View>
@@ -292,14 +299,15 @@ export function Bluetooth() {
       }, session.open && !!deviceId && !connection)}
       {action('断开连接', disconnect, connected)}
       <Listen name='BLEConnectionStateChange' on={Taro.onBLEConnectionStateChange} off={Taro.offBLEConnectionStateChange} />
-      <Hint>{Taro.canIUse('makeBluetoothPair') ? '如设备需要，请输入配对 PIN。' : '主动配对与查询配对状态需要 Android 真机。'}</Hint>
-      <Input className='demo-input' password placeholder='配对 PIN（可选）' value={pin} disabled={!Taro.canIUse('makeBluetoothPair')} onInput={e => setPin(e.detail.value)} />
+      <Hint>{!pairing ? '主动配对与查询配对状态需要 Android 真机。' : pin && !validPin
+        ? 'PIN 超出 16 字节或包含无效字符。' : '仅需主动配对的设备才要填写 PIN。请输入原始 PIN（1 至 16 个 UTF-8 字节）。'}</Hint>
+      <Input className='demo-input' password placeholder='设备配对 PIN' value={pin} disabled={!pairing || busy} onInput={e => setPin(e.detail.value)} />
       {action('查询配对状态', () => Taro.isBluetoothDevicePaired({ deviceId }), session.open && !!deviceId && Taro.canIUse('isBluetoothDevicePaired'))}
       {action('发起配对', async () => {
         if (!await confirmAction('配对此设备？' + deviceId)) return '已取消'
         setPin('')
-        return Taro.makeBluetoothPair({ deviceId, pin })
-      }, session.open && !!deviceId && Taro.canIUse('makeBluetoothPair'))}
+        return Taro.makeBluetoothPair({ deviceId, pin: Taro.arrayBufferToBase64(utf8(pin).buffer) })
+      }, session.open && !!deviceId && pairing && validPin)}
       {action('读取信号强度', () => Taro.getBLEDeviceRSSI({ deviceId }), connected)}
       {action('查询 MTU', () => Taro.getBLEMTU({ deviceId }), connected && Taro.canIUse('getBLEMTU'))}
       {action('设置 MTU 为 128', () => Taro.setBLEMTU({ deviceId, mtu: 128 }), connected && Taro.canIUse('setBLEMTU'))}
@@ -337,5 +345,6 @@ export function Bluetooth() {
       }, selected && !!bytes)}
       {action('关闭蓝牙适配器', close, session.open)}
     </View>
+    </>}
   </>
 }

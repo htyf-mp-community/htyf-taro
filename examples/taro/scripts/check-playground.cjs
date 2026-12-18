@@ -280,7 +280,7 @@ async function checkDemos() {
     nfc: ['NFC', '读卡', 'NFC 标签', 'Ndef.writeNdefMessage', 'Taro.NfcA.getAtqa', 'IsoDep.getHistoricalBytes'],
     wifi: ['Wi-Fi', 'Wi‑Fi', 'WiFi', '无线网络', 'Taro.connectWifi'],
     video: ['视频编辑', '剪辑视频', '视频剪辑', '视频压缩', 'wx.openVideoEditor'],
-    ble: ['BLE', '蓝牙扫描', '蓝牙连接', 'Taro.getBLEDeviceServices'],
+    ble: ['BLE', '蓝牙扫描', '蓝牙连接', '扫码连接', '双机互联', 'Taro.getBLEDeviceServices'],
     peripheral: ['BLE外设', '蓝牙广播', 'BLEPeripheralServer.addService'],
     beacon: ['蓝牙信标', 'iBeacon']
   })) {

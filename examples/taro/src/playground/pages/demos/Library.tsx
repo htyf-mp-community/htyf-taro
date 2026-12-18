@@ -41,7 +41,7 @@ const synonyms: Record<string, string[]> = {
   wifi: ['无线网络', '无线局域网', '热点', '连接WiFi', '附近网络'],
   peripheral: ['BLE外设', '低功耗蓝牙', '蓝牙广播'],
   beacon: ['附近信标'],
-  ble: ['BLE', '低功耗蓝牙', '蓝牙连接', '蓝牙扫描', '蓝牙配对', '蓝牙读写']
+  ble: ['BLE', '低功耗蓝牙', '蓝牙连接', '蓝牙扫描', '蓝牙配对', '蓝牙读写', '扫码连接', '扫码配对', '双机互联', '蓝牙聊天', '蓝牙收发']
 }
 const plain = (s: string) => s.toLowerCase().replace(/[\s\-‐‑–、]/g, '')
 export function matches(group: Group, query: string) {
