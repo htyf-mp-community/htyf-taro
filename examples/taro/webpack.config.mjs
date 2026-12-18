@@ -83,7 +83,7 @@ export default async (env = {}) => {
       rules: [
         // 处理js/ts/tsx文件，使用babel-loader
         {
-          test: /\.[cm]?[jt]sx?$/,
+          test: /\.(?:[cm]?[jt]sx?|wxs)$/,
           use: 'babel-loader',
           type: 'javascript/auto',
         },

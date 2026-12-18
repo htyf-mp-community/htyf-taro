@@ -53,7 +53,7 @@ test('Babel identifies HTYF business code and preserves the native renderer and 
     defineConstants: { FROM_PROJECT: '1', OVERRIDE: '1' },
     htyf: { defineConstants: { OVERRIDE: '2' } }
   })
-  const defines = plugins.find(([name]) => name === 'babel-plugin-global-define')[1]
+  const defines = plugins.find(plugin => Array.isArray(plugin) && plugin[0] === 'babel-plugin-global-define')[1]
   assert.equal(defines['process.env.TARO_ENV'], 'htyf')
   assert.equal(defines['process.env.TARO_PLATFORM'], 'rn')
   assert.equal(defines['process.env.NODE_ENV'], 'production')

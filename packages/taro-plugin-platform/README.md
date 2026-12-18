@@ -15,9 +15,10 @@ pnpm exec taro build --type htyf
 # 非交互打包，使用当前版本，不修改 package.json
 pnpm exec taro build --type htyf --non-interactive --platform ios
 pnpm exec taro build --type htyf --non-interactive --platform android
+pnpm exec taro build --type htyf --non-interactive --platform both
 ```
 
-非交互模式也可以通过 `HTYF_BUILD_MODE=mp` 启用。每次成功打包都会替换 `dist_htyf/`，请分平台保存。独立 RN 构建使用 `HTYF_BUILD_MODE=native`，保留原生入口和 `--bundle-output`、`--assets-dest` 参数。
+非交互模式也可以通过 `HTYF_BUILD_MODE=mp` 启用。交互打包可选择平台，非交互默认 iOS。`both` 仅用于发布打包，按 iOS、Android 顺序使用同一版本。每端成功后将四份文件保存至 `dist_htyf_releases/ios/` 或 `dist_htyf_releases/android/`，保留另一端的结果。`dist_htyf/` 兼容旧流程，存放最近一次打包或调试产物。调试不会更新发布目录。独立 RN 构建使用 `HTYF_BUILD_MODE=native`，保留原生入口和 `--bundle-output`、`--assets-dest` 参数。
 
 ## 产物与分享
 

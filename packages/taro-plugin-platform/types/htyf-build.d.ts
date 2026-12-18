@@ -1,4 +1,4 @@
-export declare function mpBuildShell(workspaceRoot: string, mode: 'debug' | 'build', inputPath?: string): Promise<string>;
+export declare function mpBuildShell(workspaceRoot: string, mode: 'debug' | 'build', inputPath?: string, platform?: string): Promise<string>;
 export declare function getAppExposesOptions(workspaceRoot: string, outputPath?: string, debug?: boolean): Promise<{
     APP_EXPOSES_OPTIONS: {
         name: string;

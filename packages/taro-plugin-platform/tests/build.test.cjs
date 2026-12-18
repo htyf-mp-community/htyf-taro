@@ -141,6 +141,7 @@ for (const loopback of [false, true]) {
       name, metaData: { globalName: name, remoteEntry: { name: filename } }, exposes: [{ name: 'App' }],
     }));
     const archive = new AdmZip(await mpBuildShell(root, 'debug'));
+    assert.equal(fs.existsSync(path.join(root, 'dist_htyf_releases')), false);
     const config = JSON.parse(fs.readFileSync(path.join(root, 'dist_htyf/app.json')));
     assert.deepEqual(JSON.parse(archive.readAsText('app.json')), config);
     assert.equal(config.appUrlConfig, 'http://' + host + ':' + port + '/app.json');
@@ -149,3 +150,61 @@ for (const loopback of [false, true]) {
     assert.deepEqual(fs.readFileSync(path.join(root, 'dist_htyf/qrcode.png')), await QRCode.toBuffer(share, { scale: 6, margin: 4 }));
   });
 }
+
+test('direct releases preserve the other platform, roll back failed updates and respect CLI ownership', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'htyf platforms-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  t.mock.method(console, 'log', () => {});
+  const input = path.join(root, 'dist');
+  fs.mkdirSync(input);
+  fs.writeFileSync(path.join(root, 'package.json'), '{"version":"1.0.0"}');
+  fs.writeFileSync(path.join(root, 'htyf.config.json'), '{"name":"test","appid":"test","assetsHost":"https://example.org"}');
+  const { APP_EXPOSES_OPTIONS: { filename, name, manifest } } = await getAppExposesOptions(root, input);
+  fs.writeFileSync(manifest, '{"packages":{}}');
+  fs.writeFileSync(path.join(input, 'mf-manifest.json'), JSON.stringify({
+    name, metaData: { globalName: name, remoteEntry: { name: filename } }, exposes: [{ name: 'App' }],
+  }));
+  const release = path.join(root, 'dist_htyf_releases');
+  const latest = path.join(root, 'dist_htyf');
+  const files = ['app.json', 'manifest.json', 'dist.dgz', 'qrcode.png'];
+  const snapshot = dir => files.map(file => fs.readFileSync(path.join(dir, file)));
+  const build = (platform, data) => {
+    fs.writeFileSync(path.join(input, filename), data);
+    return mpBuildShell(root, 'build', input, platform);
+  };
+  await assert.rejects(build('../other', 'bad'), /无效发布平台/);
+  const ios = path.join(release, 'ios');
+  const android = path.join(release, 'android');
+  assert.equal(await build('ios', 'ios'), path.join(ios, 'dist.dgz'));
+  const first = snapshot(ios);
+  assert.deepEqual(first, snapshot(latest));
+  await build('android', 'android');
+  const second = snapshot(android);
+  assert.deepEqual(snapshot(ios), first);
+  assert.deepEqual(second, snapshot(latest));
+  assert.equal(new AdmZip(second[2]).readAsText(filename), 'android');
+  const rename = fs.renameSync;
+  const mock = t.mock.method(fs, 'renameSync', (src, dest) => {
+    if (dest === latest && path.basename(src).startsWith('.htyf-output-')) throw new Error('failed commit');
+    return rename(src, dest);
+  });
+  await assert.rejects(build('ios', 'new'), /failed commit/);
+  mock.mock.restore();
+  assert.deepEqual(snapshot(ios), first);
+  assert.deepEqual(snapshot(latest), second);
+  fs.writeFileSync(path.join(ios, 'keep.txt'), 'keep');
+  await build('ios', 'new');
+  assert.equal(fs.readFileSync(path.join(ios, 'keep.txt'), 'utf8'), 'keep');
+  assert.equal(new AdmZip(snapshot(ios)[2]).readAsText(filename), 'new');
+  assert.deepEqual(snapshot(android), second);
+  const old = process.env.HTYF_CLI_ARCHIVE;
+  try {
+    process.env.HTYF_CLI_ARCHIVE = 'android';
+    fs.mkdirSync(path.join(release, '.building'));
+    assert.equal(await build('android', 'cli'), path.join(latest, 'dist.dgz'));
+    assert.deepEqual(snapshot(android), second);
+  } finally {
+    if (old === undefined) delete process.env.HTYF_CLI_ARCHIVE;
+    else process.env.HTYF_CLI_ARCHIVE = old;
+  }
+});

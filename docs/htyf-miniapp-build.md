@@ -38,7 +38,7 @@ pnpm --dir examples/taro build:htyf:mp --platform ios
 pnpm --dir examples/taro verify:htyf
 ```
 
-单独构建使用 `examples/taro/dist_htyf/`，下次成功打包会替换此目录。切换平台前先保存产物。双端发布启用 `platformZip: true` 后，宿主根据 `dist.[PLATFORM].dgz` 选择资源。在 demo 仓库将两个平台的包分别保存为 `dist.ios.dgz`、`dist.android.dgz`，保留相同的内外配置。
+直接打包支持 `--platform both`，按平台更新 `examples/taro/dist_htyf_releases/ios/` 和 `examples/taro/dist_htyf_releases/android/`。`examples/taro/dist_htyf/` 仍保留最近一次构建结果。双端发布启用 `platformZip: true` 后，宿主根据 `dist.[PLATFORM].dgz` 选择资源。在 demo 仓库将两个平台的包分别保存为 `dist.ios.dgz`、`dist.android.dgz`，保留相同的内外配置。
 
 ## 从页面到宿主
 
@@ -69,7 +69,7 @@ pnpm --dir examples/taro verify:htyf
 - 本次两端校验了 296 条路由、37 项原生依赖版本、内外配置和二维码内容。可在宿主根目录执行 `pnpm preview:taro:mp`，通过 adb 转发预览 Android 包。
 - `verify:htyf` 仅适用于本地可信示例。脚本执行联邦入口，检查 `init` 并调用 `get('./App')` 取得模块工厂。该检查不执行原生桥接和页面渲染。
 - 本次回归通过 92 项测试，包括平台与 runner 8 项、归档检查 3 项、源码转换 8 项、样式转换 28 项、CLI 21 项、宿主加载与缓存 24 项。另有原仓库标记为 `describe.skip` 的 8 项独立原生组件用例未执行。实际调用无效平台参数时退出码为 1。
-- 新项目模板在 `htyf-cli/packages/cli/_taro_temp_`。使用 `@htyf-mp/cli@0.7.19`、红糖 Taro 工具链 `0.7.13` 和 Taro `4.3.3`。旧插件 `0.7.11` 仍依赖 `@tarojs/service@4.2.0`，升级时请同时更新平台插件和 runner。
+- 新项目模板在 `htyf-cli/packages/cli/_taro_temp_`。使用 `@htyf-mp/cli@0.7.20`、`@htyf-mp/taro-plugin-platform@0.7.14`、红糖 Taro 工具链 `0.7.13` 和 Taro `4.3.3`。旧插件 `0.7.11` 仍依赖 `@tarojs/service@4.2.0`，升级时请同时更新平台插件和 runner。
 - 本地交付的 `taro-4.3.3-htyf-local.zip` 包含锁文件和 12 个通过归档检查的工具包。解压到其他 workspace 之外，执行 `pnpm install --frozen-lockfile --ignore-scripts` 和 `pnpm build:htyf:mp --platform ios`。独立模板的 iOS、Android 均成功打包并校验了 33 项原生依赖及联邦入口，另验证了独立 RN 的 iOS bundle。初次安装第三方依赖需要联网，安装时存在 ESLint、React 类型等 peer 版本提示。
 - 真机验收可通过 `pnpm dev:htyf` 选择“真机调试”，同一局域网内分别检查 iOS、Android 的首次加载、缓存更新、Tab 切换、页面返回和原生能力。发布验证需先将配置和资源放到实际可访问的地址。
 - 构建仍有 Reanimated 的动态依赖警告、Sass 旧 API 和 `@import` 弃用提示。部分 Web 伪类、规则及边框写法被 RN 样式转换忽略，需结合真机页面逐项确认。

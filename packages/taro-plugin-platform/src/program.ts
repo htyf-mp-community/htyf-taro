@@ -61,7 +61,7 @@ export default (ctx: IPluginContext) => {
       const unattended = native || mode === 'mp' || args?.['non-interactive'] === true
       if (mode && mode !== 'native' && mode !== 'mp') throw new Error(`未知 HTYF_BUILD_MODE: ${mode}`)
       if (unattended && config.isWatch) throw new Error('非交互打包不能同时使用 --watch')
-      if (!['ios', 'android'].includes(deviceType)) throw new Error('HTYF --platform 仅支持 ios 或 android')
+      if (!['ios', 'android', 'both'].includes(deviceType)) throw new Error('HTYF --platform 仅支持 ios、android 或 both')
       printDevelopmentTip('htyf', appPath)
 
       const { index: action } = unattended ? { index: 'build' } : await inquirer.prompt([{
@@ -80,6 +80,9 @@ export default (ctx: IPluginContext) => {
       if (action === 'quit') return
       if (action === 'sync') return syncDepsShell(appPath)
       const remote = !native && action !== 'dev' && !config.isBuildNativeComp
+      if (deviceType === 'both' && (!remote || action !== 'build')) {
+        throw new Error('--platform both 仅用于红糖小程序发布打包')
+      }
       if (remote && (bundleOutput || assetsDest)) {
         throw new Error('--bundle-output 和 --assets-dest 只能用于 HTYF_BUILD_MODE=native')
       }
@@ -96,6 +99,17 @@ export default (ctx: IPluginContext) => {
         fs.copyFileSync(path.join(__dirname, '..', file), target)
         if (file === 'htyf.config.json') throw new Error('已生成 htyf.config.json，请填写应用信息后重新打包')
       }
+      let selected = deviceType
+      if (!unattended && remote && action === 'build' && !ctx.runOpts.options.deviceType) {
+        const { platform } = await inquirer.prompt([{
+          type: 'rawlist',
+          name: 'platform',
+          message: '选择发布平台（按平台保存到 dist_htyf_releases）',
+          choices: ['ios', 'android', { name: 'iOS + Android', value: 'both' }, { name: '取消', value: 'cancel' }],
+        }])
+        if (platform === 'cancel') return
+        selected = platform
+      }
       if (!unattended && remote) await promptAndBumpAppVersion(appPath)
       const runner = createRequire(path.join(appPath, 'package.json'))('@htyf-mp/taro-rn-runner')
       const options = {
@@ -108,19 +122,23 @@ export default (ctx: IPluginContext) => {
       }
       if (!remote) return runner(appPath, options, () => {})
 
-      // 独立于 H5、微信和原生 bundle。即使子进程错误地返回 0，也不能拾取旧容器。
-      const staging = fs.mkdtempSync(path.join(appPath, '.htyf-build-'))
-      try {
-        const exposes = await getAppExposesOptions(appPath, staging, action === 'debug')
-        await runner(appPath, {
-          ...options,
-          bundleOutput: path.join(staging, 'index.bundle'),
-          assetsDest: staging,
-          remote: exposes.APP_EXPOSES_OPTIONS,
-        }, () => {})
-        await mpBuildShell(appPath, action === 'debug' ? 'debug' : 'build', staging)
-      } finally {
-        fs.rmSync(staging, { recursive: true, force: true })
+      const platforms = selected === 'both' ? ['ios', 'android'] : [selected]
+      for (const platform of platforms) {
+        // 独立于 H5、微信和原生 bundle。即使子进程错误地返回 0，也不能拾取旧容器。
+        const staging = fs.mkdtempSync(path.join(appPath, '.htyf-build-'))
+        try {
+          const exposes = await getAppExposesOptions(appPath, staging, action === 'debug')
+          await runner(appPath, {
+            ...options,
+            deviceType: platform,
+            bundleOutput: path.join(staging, 'index.bundle'),
+            assetsDest: staging,
+            remote: exposes.APP_EXPOSES_OPTIONS,
+          }, () => {})
+          await mpBuildShell(appPath, action === 'debug' ? 'debug' : 'build', staging, platform)
+        } finally {
+          fs.rmSync(staging, { recursive: true, force: true })
+        }
       }
     }
   })

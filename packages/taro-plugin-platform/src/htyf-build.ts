@@ -64,7 +64,56 @@ function validateRemote(directory: string, scriptId: string) {
   }
 }
 
-export async function mpBuildShell(workspaceRoot: string, mode: 'debug' | 'build', inputPath = path.join(workspaceRoot, 'dist')) {
+// Commit from this build's private staging directory, never from the shared latest output.
+function publishRelease(root: string, platform: string, staging: string, latest: string) {
+  const releases = path.join(root, 'dist_htyf_releases')
+  const target = path.join(releases, platform)
+  const lock = path.join(releases, '.building')
+  fs.mkdirSync(releases, { recursive: true })
+  if (!fs.lstatSync(releases).isDirectory()) throw new Error('发布目录无效: ' + releases)
+  fs.mkdirSync(lock)
+  try {
+    fs.mkdirSync(target, { recursive: true })
+    if (!fs.lstatSync(target).isDirectory()) throw new Error('发布目录无效: ' + target)
+    const files = ['app.json', 'manifest.json', 'dist.dgz', 'qrcode.png']
+    for (const name of files) {
+      const dest = path.join(target, name)
+      const old = fs.lstatSync(dest, { throwIfNoEntry: false })
+      if (old && !old.isFile()) throw new Error('发布文件无效: ' + dest)
+      fs.copyFileSync(checkFile(staging, name), path.join(lock, name))
+    }
+    // Keep unrelated files and restore the previous release on a failed replacement.
+    const backups = path.join(lock, 'previous')
+    fs.mkdirSync(backups)
+    const updated: string[] = []
+    try {
+      for (const name of files) {
+        const dest = path.join(target, name)
+        if (fs.existsSync(dest)) fs.renameSync(dest, path.join(backups, name))
+        updated.push(name)
+        fs.renameSync(path.join(lock, name), dest)
+      }
+      if (fs.existsSync(latest)) fs.renameSync(latest, path.join(backups, 'dist_htyf'))
+      fs.renameSync(staging, latest)
+    } catch (error) {
+      const previous = path.join(backups, 'dist_htyf')
+      if (fs.existsSync(previous)) fs.renameSync(previous, latest)
+      for (const name of updated) {
+        const dest = path.join(target, name)
+        const backup = path.join(backups, name)
+        fs.rmSync(dest, { force: true })
+        if (fs.existsSync(backup)) fs.renameSync(backup, dest)
+      }
+      throw error
+    }
+  } finally {
+    fse.removeSync(lock)
+  }
+  return target
+}
+
+export async function mpBuildShell(workspaceRoot: string, mode: 'debug' | 'build', inputPath = path.join(workspaceRoot, 'dist'), platform = 'ios') {
+  if (!['ios', 'android'].includes(platform)) throw new Error('无效发布平台: ' + platform)
   const { name, appid, version, assetsHost, platformZip, envVersion, extConfig } = readAppInfo(workspaceRoot)
   const scriptId = getMiniAppScriptId(appid, version)
   validateRemote(inputPath, scriptId)
@@ -90,7 +139,7 @@ export async function mpBuildShell(workspaceRoot: string, mode: 'debug' | 'build
   }
 
   // 先完成压缩和二维码生成，再替换上次成功的输出。
-  const outputPath = path.join(workspaceRoot, 'dist_htyf')
+  let outputPath = path.join(workspaceRoot, 'dist_htyf')
   const staging = await fs.promises.mkdtemp(path.join(workspaceRoot, '.htyf-output-'))
   const shareUrl = `https://mp.dagouzhi.com/share?data=${encodeURIComponent(JSON.stringify(appJson))}`
   try {
@@ -100,7 +149,11 @@ export async function mpBuildShell(workspaceRoot: string, mode: 'debug' | 'build
     }
     await handleZip(inputPath, path.join(staging, 'dist.dgz'))
     await QRCode.toFile(path.join(staging, 'qrcode.png'), shareUrl, { scale: 6, margin: 4 })
-    await fse.move(staging, outputPath, { overwrite: true })
+    if (debug || process.env.HTYF_CLI_ARCHIVE === platform) {
+      await fse.move(staging, outputPath, { overwrite: true })
+    } else {
+      outputPath = publishRelease(workspaceRoot, platform, staging, outputPath)
+    }
   } finally {
     await fse.remove(staging)
   }
