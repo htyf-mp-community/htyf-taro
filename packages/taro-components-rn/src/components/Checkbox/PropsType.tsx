@@ -10,6 +10,7 @@ export interface CheckboxState {
 }
 
 export interface CheckboxProps {
+  id?: string
   style?: StyleProp<ViewStyle>
   value: any
   disabled?: boolean

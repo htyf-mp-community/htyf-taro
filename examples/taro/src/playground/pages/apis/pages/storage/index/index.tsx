@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import Taro from '@tarojs/taro';
 import { storageApi } from '../../../../../platform/storage';
-import { View, Text, Button, Input } from '@tarojs/components';
+import { View, Text, Button, Input, Switch } from '@tarojs/components';
 
 import './index.scss'
 
@@ -71,6 +71,8 @@ function BackgroundFetch () {
  */
 const Index = () => {
 
+  const available = Taro.canIUse('setStorage.object.encrypt') && Taro.canIUse('getStorage.object.encrypt')
+  const [encrypt, setEncrypt] = useState(false)
   const [key, setKey] = useState('关键字');
   const [allKey, setAllKey] = useState<string[]>([]);
   const [data, setValue] = useState('值');
@@ -119,12 +121,20 @@ const Index = () => {
           />
         </View>
       </View>
+      <View className="api-page-content common-border">
+        <View className="input-wrap">
+          <Text>加密存储</Text>
+          <Switch checked={encrypt} disabled={!available} onChange={e => setEncrypt(e.detail.value)} />
+        </View>
+        <Text>{available ? '异步读写需保持相同的加密设置。加密记录不能同步读取。' : '当前宿主未提供加密存储，请更新红糖云服。'}</Text>
+      </View>
       <View className="api-page-btns">
         <Button
           type="primary"
           className="api-page-btn-success"
           onClick={() => {
             storageApi.setStorage({
+              encrypt,
               key: key,
               data: data
             }).then(() => {
@@ -138,6 +148,7 @@ const Index = () => {
           className="api-page-btn-success"
           onClick={() => {
             storageApi.getStorage({
+              encrypt,
               key: key,
               success: res => {
                 Taro.showToast({ title: String(res.data), icon: 'none' })
@@ -160,13 +171,15 @@ const Index = () => {
             }).catch(showFailure);
           }}
         >Taro.clearStorage</Button>
-        <Button onClick={() => {
+        <Button disabled={encrypt} onClick={() => {
           storageApi.setStorageSync(key, data)
           _getStorageInfo()
         }}>Taro.setStorageSync</Button>
-        <Button onClick={() => {
-          const value = storageApi.getStorageSync(key)
-          Taro.showToast({ title: value === '' ? '空值或键不存在' : String(value), icon: 'none' })
+        <Button disabled={encrypt} onClick={() => {
+          try {
+            const value = storageApi.getStorageSync(key)
+            Taro.showToast({ title: value === '' ? '空值或键不存在' : String(value), icon: 'none' })
+          } catch (error) { showFailure(error) }
         }}>Taro.getStorageSync</Button>
         <Button onClick={() => {
           storageApi.removeStorageSync(key)

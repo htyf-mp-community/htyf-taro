@@ -151,10 +151,14 @@ module.exports = async function checkObjectControls({ mount, taro, imports, read
   editor.unmount()
 
   let zoom
-  taro.createCameraContext = () => spy('CameraContext', { setZoom(options) {
-    zoom = options.zoom
-    options.success({ zoom })
-  } })
+  taro.createCameraContext = () => spy('CameraContext', {
+    setZoom(options) {
+      zoom = options.zoom
+      options.success({ zoom })
+    },
+    startRecord(options) { options.success({}) },
+    stopRecord(options) { options.fail({ errMsg: 'stopRecord:fail interrupted' }) }
+  })
   const camera = mount('demos/CameraDemo.htyf.tsx')
   camera.click('开启相机')
   camera.render()
@@ -166,6 +170,21 @@ module.exports = async function checkObjectControls({ mount, taro, imports, read
   camera.render()
   camera.click('放大')
   assert(zoom > 1 && zoom <= 3)
+  camera.render()
+  for (const mode of ['interrupt', 'stopFailure']) {
+    camera.click('开始录像')
+    camera.render()
+    assert(!camera.rows.find(r => r.label === '停止录像').disabled)
+    if (mode === 'interrupt') camera.rows.find(r => r.tag === 'Camera').onStop()
+    else camera.click('停止录像')
+    camera.render()
+    assert(camera.rows.find(r => r.label === '停止录像').disabled)
+    camera.click('开启相机')
+    camera.render()
+    camera.rows.find(r => r.tag === 'Camera').onInitDone({ detail: { maxZoom: 3 } })
+    camera.render()
+    assert(!camera.rows.find(r => r.label === '开始录像').disabled)
+  }
   camera.unmount()
 
   const expected = ['request', 'uploadFile', 'downloadFile', 'getSelectedTextRange', 'createInnerAudioContext',

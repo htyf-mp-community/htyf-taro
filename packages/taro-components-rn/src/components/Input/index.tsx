@@ -82,7 +82,7 @@ const _Input = (props: InputProps) => {
 
   const [returnValue, setReturnValue] = React.useState<string>()
   /** 用于保存输入框值 */
-  const tmpValue = React.useRef<string | undefined>(undefined)
+  const tmpValue = React.useRef(String(value ?? props.defaultValue ?? ''))
   const [_height, setHeight] = React.useState(0)
   const lineCount = React.useRef(0)
   const inputRef = React.useRef<TextInput | null>(null)
@@ -93,8 +93,8 @@ const _Input = (props: InputProps) => {
   React.useLayoutEffect(() => () => scope?.blurInput(range), [scope])
 
   React.useEffect(() => {
-    // @ts-ignore
-    tmpValue.current = value
+    if (value === undefined) return
+    tmpValue.current = String(value)
     setReturnValue(val => {
       if (val !== value) {
         return value
@@ -173,26 +173,22 @@ const _Input = (props: InputProps) => {
       target: { value: tmpValue.current || '' },
       detail: { value: tmpValue.current || '' }
     })
-    if (keyValue !== 'Enter') return
-    onConfirm({
-      target: { value: tmpValue.current || '' },
-      detail: { value: tmpValue.current || '' }
-    })
-  }, [props.onKeyDown, props.onConfirm])
-
-  const onSubmitEditing = React.useCallback((): void => {
-    const { onKeyDown = noop, onConfirm = noop } = props
-    if (_multiline) return
-    onKeyDown({
-      which: 13,
-      target: { value: tmpValue.current || '' },
-      detail: { value: tmpValue.current || '' }
-    })
+    // Single-line Return can emit both keyPress and submitEditing.
+    if (!_multiline || keyValue !== 'Enter') return
     onConfirm({
       target: { value: tmpValue.current || '' },
       detail: { value: tmpValue.current || '' }
     })
   }, [_multiline, props.onKeyDown, props.onConfirm])
+
+  const onSubmitEditing = React.useCallback((): void => {
+    const { onConfirm = noop } = props
+    if (_multiline) return
+    onConfirm({
+      target: { value: tmpValue.current || '' },
+      detail: { value: tmpValue.current || '' }
+    })
+  }, [_multiline, props.onConfirm])
 
   const onContentSizeChange = React.useCallback((event: NativeSyntheticEvent<TextInputContentSizeChangeEventData>): void => {
     const { width, height } = event.nativeEvent.contentSize

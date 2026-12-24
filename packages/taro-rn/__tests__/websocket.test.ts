@@ -168,6 +168,45 @@ describe('websocket', () => {
   })
 })
 
+test('late events after reconnect stay out of global listeners without losing task close', async () => {
+  const { createSocketApi } = require('../src/lib/sockets')
+  const original = global.WebSocket
+  global.WebSocket = class {
+    readyState = 1
+    close () { this.readyState = 2 }
+  } as any
+  const api = createSocketApi()
+  const opened = jest.fn(), message = jest.fn(), error = jest.fn(), closed = jest.fn(), oldClosed = jest.fn()
+  api.onSocketOpen(opened)
+  api.onSocketMessage(message)
+  api.onSocketError(error)
+  api.onSocketClose(closed)
+  try {
+    const url = 'wss://localhost:3134'
+    const first = await api.connectSocket({ url })
+    first.onClose(oldClosed)
+    await api.closeSocket()
+    const second = await api.connectSocket({ url })
+    second.ws.onopen()
+    first.ws.onopen()
+    first.ws.onerror()
+    first.ws.onmessage({ data: 'old' })
+    first.ws.onclose({ code: 1000 })
+    second.ws.onmessage({ data: 'new' })
+    expect(opened).toHaveBeenCalledTimes(1)
+    expect(message.mock.calls).toEqual([[{ data: 'new' }]])
+    expect(error).not.toHaveBeenCalled()
+    expect(closed).not.toHaveBeenCalled()
+    expect(oldClosed).toHaveBeenCalledTimes(1)
+    await api.closeSocket()
+    second.ws.onclose({ code: 1000 })
+    expect(closed).toHaveBeenCalledTimes(1)
+  } finally {
+    api.dispose()
+    global.WebSocket = original
+  }
+})
+
 test('socket methods are available before await and isolated per app', async () => {
   const { createSocketApi } = require('../src/lib/sockets')
   const a = createSocketApi()

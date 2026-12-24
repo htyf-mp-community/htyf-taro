@@ -9,7 +9,7 @@
  * ✔ current
  * ✘ currentItemId(current-item-id)
  * ✔ interval
- * ✘ duration
+ * ✔ duration
  * ✔ circular
  * ✔ vertical
  * ✘ previousMargin(previous-margin)
@@ -55,6 +55,7 @@ import {
 import { noop } from '../../utils'
 import Carousel from './carousel'
 import { SwiperProps } from './PropsType'
+import { TimedCarousel } from './timed'
 
 class _Swiper extends React.Component<SwiperProps> {
   static defaultProps = {
@@ -84,6 +85,9 @@ class _Swiper extends React.Component<SwiperProps> {
       vertical,
     } = this.props
 
+    if (this.props.duration !== undefined) {
+      return <TimedCarousel {...this.props} onSelected={this.onIndexChanged} />
+    }
     return (
       <Carousel
         style={StyleSheet.flatten(style)}

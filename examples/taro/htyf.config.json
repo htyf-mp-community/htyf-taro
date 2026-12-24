@@ -15,5 +15,5 @@
       "common": { "catalog_message": "今日可取件" }
     }
   },
-  "assetsHost": "https://raw.githubusercontent.com/htyf-mp-community/demo/main/v2/plugin_taro/latest"
+  "assetsHost": "https://raw.githubusercontent.com/htyf-mp-demos/demo/main/v2/plugin_taro/latest"
 }

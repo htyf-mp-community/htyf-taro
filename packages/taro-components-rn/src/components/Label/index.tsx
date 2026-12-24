@@ -1,13 +1,11 @@
-/**
- * ✘ for
- */
-
 import * as React from 'react'
+import { QueryContext } from '../../query'
 
 import View from '../View'
 import { LabelProps } from './PropsType'
 
 class _Label extends React.Component<LabelProps> {
+  static contextType = QueryContext
   hadFoundValidWidget = false
   $validWidget: any = null
 
@@ -42,13 +40,18 @@ class _Label extends React.Component<LabelProps> {
   }
 
   onPress = (): void => {
+    if (this.props.for) {
+      const scope = this.context as React.ContextType<typeof QueryContext>
+      scope?.pressLabelTarget?.(this.props.for)
+      return
+    }
     this.$validWidget && this.$validWidget._simulateNativePress?.()
   }
 
   render (): React.ReactNode {
     const { children, style } = this.props
 
-    const mapChildren = this.findValidWidget(children)
+    const mapChildren = this.props.for ? children : this.findValidWidget(children)
     // Prepare for next rerender
     this.hadFoundValidWidget = false
 

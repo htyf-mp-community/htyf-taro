@@ -214,11 +214,50 @@ module.exports = async function checkInteractions(source, load, catalog) {
   const map = mount('demos/devices.tsx', 'MapDemo')
   await map.click('显示地图')
   map.render()
+  const mapToasts = []
+  taro.showToast = ({ title }) => mapToasts.push(title)
+  for (const [event, detail, expected] of [
+    ['onMarkerTap', { markerId: 0 }, '已点选标记 0'],
+    ['onPoiTap', { name: '公园' }, '已点选地点 · 公园'],
+    ['onError', {}, '地图未能加载，请检查网络和地图服务。']
+  ]) {
+    map.rows.find(row => row.tag === 'Map')[event]({ detail })
+    map.render()
+    assert(map.rows.some(row => row.tag === 'Hint' && row.label === expected), event)
+  }
+  assert.deepEqual(mapToasts, ['地图服务不可用'])
+  delete taro.showToast
   const actions = page => Object.values(page.rows.find(row => row.tag === 'Actions').items)
   for (const run of actions(map)) await run()
   taro.authorize = async opts => assert.equal(opts.scope, 'scope.userLocation')
   for (const row of map.rows.filter(row => row.tag === 'Action' && row.label.includes(' · '))) await map.click(row.label)
   checkMap()
+
+  const media = mount('demos/media.tsx', 'Media')
+  taro.chooseMedia = async ({ count, mediaType }) => {
+    assert.equal(count, 20)
+    assert.deepEqual(mediaType, ['image', 'video'])
+    return { type: 'mix', tempFiles: [
+      { fileType: 'image', tempFilePath: 'image.jpg' },
+      { fileType: 'video', tempFilePath: 'video.mp4', thumbTempFilePath: 'cover.jpg' }
+    ] }
+  }
+  taro.previewMedia = async options => options
+  await media.click('从相册选择图片或视频（最多 20 项）')
+  media.render()
+  const picture = () => media.rows.find(row => row.tag === 'Image').src
+  assert.equal(picture(), 'image.jpg')
+  assert.throws(() => media.click('上一项'), /unavailable demo control/)
+  media.click('下一项')
+  media.render()
+  assert.equal(picture(), 'cover.jpg')
+  assert.throws(() => media.click('下一项'), /unavailable demo control/)
+  assert.deepEqual(await media.click('previewMedia'), {
+    current: 1, sources: [{ url: 'image.jpg', type: 'image' }, { url: 'video.mp4', type: 'video' }]
+  })
+  media.unmount()
+  delete taro.chooseMedia
+  delete taro.previewMedia
 
   // The simulator has no BLE radio. Exercise the real selection and button
   // handlers, substituting deterministic Taro responses for a single device.

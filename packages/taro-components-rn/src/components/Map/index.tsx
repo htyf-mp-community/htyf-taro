@@ -32,6 +32,7 @@
  * ✔ onClick (onTap)
  * ✔ onUpdated
  * ✔ onPoiClick (onPoiTap)
+ * ✔ onError (坐标无效、地图初始化超时)
  */
 
 import * as React from 'react'
@@ -45,6 +46,7 @@ import {
 import MapView, { Callout, Circle, MapEvent, Marker, Overlay, Polygon, Polyline, Region } from 'react-native-maps'
 
 import { permissionClient } from '../devicePermissions'
+import { dispatchTouch, getWxAppEvent } from '../hooks/useClickable'
 import { QueryContext } from '../../query'
 import { noop } from '../../utils'
 
@@ -135,6 +137,13 @@ type Coordinate = {
   longitude: number
 }
 
+type MapCallback<T> = (event: { type: string, detail: T }) => void
+type MarkerDetail = { markerId?: number }
+function validCenter ({ latitude, longitude }: Coordinate) {
+  return Number.isFinite(latitude) && Math.abs(latitude) <= 90 &&
+    Number.isFinite(longitude) && Math.abs(longitude) <= 180
+}
+
 export interface Props {
   id?: string
   style?: React.ComponentProps<typeof View>['style']
@@ -156,6 +165,12 @@ export interface Props {
   enableRotate?: boolean
 
   onMarkerClick? (markerId?: number): void
+  onMarkerTap?: MapCallback<MarkerDetail>
+  onCalloutTap?: MapCallback<MarkerDetail>
+  onCallOutTap?: MapCallback<MarkerDetail>
+  onPoiTap?: MapCallback<Coordinate & { name: string }>
+  onError?: MapCallback<{ errMsg: string }>
+  onTap?: MapCallback<Coordinate>
 
   onCalloutClick? (markerId?: number): void
 
@@ -163,7 +178,7 @@ export interface Props {
 
   onRegionChange? (event: { type: 'begin' | 'end', timeStamp: number, causedBy?: 'scale' | 'drag' | 'update' }): void
 
-  onClick? (coordinate: Coordinate): void
+  onClick? (event: Coordinate & { detail: Coordinate }): void
 
   onUpdated? (): void
 
@@ -187,14 +202,18 @@ class _Map extends React.Component<Props, State> {
   private unregister?: () => void
   private readonly client = permissionClient()
   private stopLocation?: () => void
+  private readyTimer?: ReturnType<typeof setTimeout>
+  private ready = false
   private revision = 0
 
   componentDidMount () {
     this.bindMap()
+    this.watchReadiness()
     if (this.props.showLocation) this.updateLocation()
   }
 
   componentWillUnmount () {
+    clearTimeout(this.readyTimer)
     ++this.revision
     this.stopLocation?.()
     this.unregister?.()
@@ -237,11 +256,34 @@ class _Map extends React.Component<Props, State> {
     if (node && this.props.id) this.unregister = this.queryScope?.registerMap(this.props.id, node, this.features.command)
   }
 
+  private reportError = (message: string) => {
+    clearTimeout(this.readyTimer)
+    this.props.onError?.({ ...getWxAppEvent(undefined, this.props, 'error'), detail: { errMsg: 'map:fail ' + message } })
+  }
+
+  private watchReadiness () {
+    clearTimeout(this.readyTimer)
+    if (!validCenter(this.props)) {
+      this.ready = false
+      this.reportError('invalid coordinates')
+    } else if (!this.ready && this.props.onError) {
+      // react-native-maps does not expose a portable failure callback for tile providers.
+      this.readyTimer = setTimeout(() => this.reportError('initialization timeout'), 15000)
+    }
+  }
+
+  private tap<T> (type: string, callback: MapCallback<T> | undefined, detail: T) {
+    if (callback) dispatchTouch(callback, { ...getWxAppEvent(undefined, this.props, type), detail })
+  }
+
   componentDidUpdate (prev: Props) {
     this.features.announce(this.clusters)
     const { latitude, longitude, scale, id, includePoints } = this.props
     if (prev.showLocation !== this.props.showLocation) this.updateLocation()
-    if (prev.id !== id) this.bindMap()
+    const changed = validCenter(prev) !== validCenter(this.props)
+    if (prev.id !== id || changed) this.bindMap()
+    if (changed || !!prev.onError !== !!this.props.onError) this.watchReadiness()
+    if (!validCenter(this.props)) return
     if (prev.includePoints !== includePoints && includePoints?.length) {
       this.nativeMap.current?.fitToCoordinates(includePoints, { animated: true })
     } else if (prev.latitude !== latitude || prev.longitude !== longitude || prev.scale !== scale) {
@@ -293,19 +335,26 @@ class _Map extends React.Component<Props, State> {
   }
 
   _onClick = (e: MapEvent): void => {
-    const { onClick } = this.props
-    onClick && onClick(e.nativeEvent.coordinate)
+    const { onClick, onTap } = this.props
+    const detail = e.nativeEvent.coordinate
+    const event = { ...getWxAppEvent(undefined, this.props), ...detail, detail }
+    if (onClick) dispatchTouch(onClick, event)
+    if (onTap && !Object.is(onTap, onClick)) dispatchTouch(onTap, event)
   }
 
   _onMapReady = (): void => {
+    clearTimeout(this.readyTimer)
+    this.ready = true
     const { onUpdated, includePoints } = this.props
     if (includePoints?.length) this.nativeMap.current?.fitToCoordinates(includePoints, { animated: false })
     onUpdated && onUpdated()
   }
 
-  _onPoiClick = (): void => {
+  _onPoiClick = (event: { nativeEvent: { coordinate: Coordinate, name?: string } }): void => {
     const { onPoiClick } = this.props
     onPoiClick && onPoiClick()
+    const { coordinate, name } = event.nativeEvent
+    this.tap('poitap', this.props.onPoiTap, { ...coordinate, name: name ?? '' })
   }
 
   getCallout = (marker: Marker): React.ReactNode | null => {
@@ -316,6 +365,7 @@ class _Map extends React.Component<Props, State> {
       <Callout
         onPress={() => {
           onCalloutClick && onCalloutClick(id)
+          this.tap('callouttap', this.props.onCalloutTap ?? this.props.onCallOutTap, { markerId: id })
         }}
       >
         <View
@@ -342,6 +392,7 @@ class _Map extends React.Component<Props, State> {
   }
 
   render (): React.ReactNode {
+    if (!validCenter(this.props)) return null
     const {
       latitude,
       longitude,
@@ -428,6 +479,7 @@ class _Map extends React.Component<Props, State> {
             anchor={marker.anchor}
             onPress={() => {
               onMarkerClick && onMarkerClick(marker.id)
+              this.tap('markertap', this.props.onMarkerTap, { markerId: marker.id })
             }}
           >
             {this.getCallout(marker)}

@@ -14,6 +14,7 @@ import React, { Component, createRef } from 'react'
 import { QueryContext } from '../../query'
 import { ImageStyle, StatusBar, Text as NativeText, type ViewStyle } from 'react-native'
 
+import { dispatchTouch, getWxAppEvent } from '../hooks/useClickable'
 import Image from '../Image'
 import Text from '../Text'
 import View from '../View'
@@ -35,7 +36,7 @@ export interface VideoHandle {
   stop(): void
   seek(seconds: number): void
   playbackRate(rate: number): void
-  fullScreen(enter: boolean): void
+  fullScreen(enter: boolean, direction?: number): void
   statusBar(hidden: boolean): void
   background(enabled: boolean): void
   exitPictureInPicture(): Promise<void>
@@ -146,7 +147,7 @@ class _Video extends Component<Props, any> {
       stop: () => { player.pause(); player.currentTime = 0 },
       seek: seconds => { player.currentTime = seconds },
       playbackRate: rate => { player.playbackRate = rate },
-      fullScreen: enter => enter ? this.requestFullScreen() : this.exitFullScreen(),
+      fullScreen: (enter, direction) => enter ? this.requestFullScreen(direction) : this.exitFullScreen(),
       statusBar: hidden => hidden ? this.hideStatusBar() : this.showStatusBar(),
       background: enabled => { player.staysActiveInBackground = enabled },
       exitPictureInPicture: async () => {
@@ -204,6 +205,7 @@ class _Video extends Component<Props, any> {
   }
 
   componentWillUnmount(): void {
+    this.fullscreenRequest++
     if (this.picture) this.queryScope?.players.picture(this, false)
     this.unregister?.()
     clearTimeout(this.danmuTimer)
@@ -363,11 +365,31 @@ class _Video extends Component<Props, any> {
     this.statusEntry = StatusBar.pushStackEntry({ hidden: true })
   }
 
-  requestFullScreen = (): void => {
-    this.videoViewRef.current?.enterFullscreen()
+  private fullscreenRequest = 0
+
+  private fullscreenOrientation () {
+    const direction = this.state.requestedDirection ?? this.props.direction
+    if (direction === 0) return 'portraitUp'
+    if (direction === 90) return 'landscapeLeft'
+    if (direction === -90) return 'landscapeRight'
+    const size = this.player?.videoTrack?.size
+    if (!size?.width || !size.height) return 'default'
+    return size.width > size.height ? 'landscape' : 'portraitUp'
+  }
+
+  requestFullScreen = (direction?: number): void => {
+    const request = ++this.fullscreenRequest
+    // Submit orientation to the native view before issuing the enter command.
+    this.setState({ requestedDirection: direction }, () => {
+      if (request !== this.fullscreenRequest) return
+      this.videoViewRef.current?.enterFullscreen().catch(() => {
+        if (request === this.fullscreenRequest) this.setState({ requestedDirection: undefined })
+      })
+    })
   }
 
   exitFullScreen = (): void => {
+    this.fullscreenRequest++
     this.videoViewRef.current?.exitFullscreen()
   }
 
@@ -394,15 +416,16 @@ class _Video extends Component<Props, any> {
     const detail: onFullscreenChangeEventDetail = {
       fullScreen,
       fullscreenUpdate,
-      direction: 'vertical',
+      direction: this.fullscreenOrientation().startsWith('landscape') ? 'horizontal' : 'vertical',
       ...status,
     }
     if (this.state.isFullScreen !== fullScreen) {
       this.setState({
         isFullScreen: fullScreen,
+        ...(!fullScreen && { requestedDirection: undefined }),
       }, () => {
-        // @ts-ignore
-        this.props.onFullscreenChange && this.props.onFullscreenChange({ detail })
+        const change = this.props.onFullscreenChange ?? this.props.onFullScreenChange
+        if (change) dispatchTouch(change, { ...getWxAppEvent(undefined, this.props, 'fullscreenchange'), detail })
       })
     }
   }
@@ -464,7 +487,7 @@ class _Video extends Component<Props, any> {
             startsPictureInPictureAutomatically={!!this.props.pictureInPictureMode?.includes('push')}
             onPictureInPictureStart={() => this.onPicture(true)}
             onPictureInPictureStop={() => this.onPicture(false)}
-            fullscreenOptions={{ enable: true }}
+            fullscreenOptions={{ enable: true, orientation: this.fullscreenOrientation() }}
             onFullscreenEnter={() => this.onFullscreenChange(true, 1)}
             onFullscreenExit={() => this.onFullscreenChange(false, 3)}
           />

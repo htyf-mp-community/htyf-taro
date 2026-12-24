@@ -29,6 +29,7 @@ export class BleLink {
   private serviceId = ''
   private ticket = ''
   private deviceId = ''
+  private peerId = ''
   private server?: Taro.BLEPeripheralServer
   private open = false
   private scanning = false
@@ -55,6 +56,9 @@ export class BleLink {
     try {
       const host = this.role === 'peripheral'
       this.events.status(host ? '正在创建连接码…' : '请扫描另一台手机的连接码')
+      if (host && !Taro.canIUse('BLEPeripheralServer.writeCharacteristicValue.object.peerId')) {
+        throw Error('当前宿主不支持定向蓝牙通知，请更新红糖云服或改用扫码端')
+      }
       const code = host
         ? makeCode((await Taro.getRandomValues({ length: 24 })).randomValues)
         : (await Taro.scanCode({ onlyFromCamera: true, scanType: ['qrCode'] })).result
@@ -89,25 +93,25 @@ export class BleLink {
     const { server } = await Taro.createBLEPeripheralServer()
     if (this.closing) { await server.close(); return }
     this.server = server
-    server.onCharacteristicWriteRequest(({ callbackId, value }) => {
+    server.onCharacteristicWriteRequest(event => {
       if (this.closing) return
-      // Acknowledge the GATT request even for a rejected handshake. Only
-      // notify the peer after checking the ticket carried by the QR code.
-      void server.writeCharacteristicValue({ serviceId, characteristicId, callbackId, value, needNotify: false })
-        .then(() => this.receive(value)).catch(e => this.close(describe(e)))
+      const { callbackId, value, peerId } = event as typeof event & { peerId?: string }
+      // Complete ATT requests promptly, even when they do not belong to this session.
+      const reply = server.writeCharacteristicValue({ serviceId, characteristicId, callbackId, value, needNotify: false })
+      if (!peerId || (this.peerId && this.peerId !== peerId)) {
+        void reply.catch(() => {})
+        return
+      }
+      void reply.then(() => this.receive(value, peerId)).catch(e => {
+        if (this.peerId === peerId) void this.close(describe(e))
+      })
     })
     this.off.push(() => server.offCharacteristicWriteRequest())
-    if (Taro.canIUse('onBLEPeripheralConnectionStateChanged')) {
-      const change = ({ connected }: Taro.onBLEPeripheralConnectionStateChanged.CallbackResult) => {
-        if (this.connected && !connected) void this.close(disconnected)
-      }
-      Taro.onBLEPeripheralConnectionStateChanged(change)
-      this.off.push(() => Taro.offBLEPeripheralConnectionStateChanged(change))
-    }
-    if (Taro.canIUse('BLEPeripheralServer.onCharacteristicUnsubscribed')) {
-      server.onCharacteristicUnsubscribed(() => { if (this.connected) void this.close(disconnected) })
-      this.off.push(() => server.offCharacteristicUnsubscribed())
-    }
+    server.onCharacteristicUnsubscribed(event => {
+      const { peerId } = event as typeof event & { peerId?: string }
+      if (this.peerId && peerId === this.peerId) void this.close(disconnected)
+    })
+    this.off.push(() => server.offCharacteristicUnsubscribed())
     await server.addService({ service: { uuid: serviceId, characteristics: [{
       uuid: characteristicId, properties: { write: true, notify: true },
       permission: { writeable: true }, value: new Uint8Array([0]).buffer
@@ -188,17 +192,25 @@ export class BleLink {
 
   private write(value: ArrayBuffer) {
     const { serviceId, deviceId, server } = this
-    if (server) return server.writeCharacteristicValue({ serviceId, characteristicId, value, needNotify: true })
+    if (server) {
+      if (!this.peerId) throw Error(disconnected)
+      const notification = { serviceId, characteristicId, value, needNotify: true, peerId: this.peerId }
+      return server.writeCharacteristicValue(notification)
+    }
     return Taro.writeBLECharacteristicValue({ deviceId, serviceId, characteristicId, value, writeType: 'write' })
   }
 
-  private async receive(value: ArrayBuffer) {
-    if (this.closing) return
+  private async receive(value: ArrayBuffer, peerId?: string) {
+    if (this.closing || (this.server && (!peerId || (this.peerId && peerId !== this.peerId)))) return
     const data = new Uint8Array(value)
     if (!this.connected) {
       if (this.server) {
         const expected = new Uint8Array(control(hello, this.ticket))
         if (data.length !== expected.length || !data.every((b, i) => expected[i] === b)) return
+        // Claim the subscription before yielding. A simultaneous second hello cannot win.
+        if (this.peerId || !peerId) return
+        this.peerId = peerId
+        this.ticket = ''
         await this.server.stopAdvertising()
         this.check()
         await this.write(control(accepted))

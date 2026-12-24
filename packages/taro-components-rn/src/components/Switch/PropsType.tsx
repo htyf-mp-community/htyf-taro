@@ -13,6 +13,7 @@ export interface SwitchState {
 }
 
 export interface SwitchProps extends FormItemProps {
+  id?: string
   style?: StyleProp<ViewStyle>
   checked?: boolean
   defaultChecked?: boolean

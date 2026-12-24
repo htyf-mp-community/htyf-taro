@@ -7,6 +7,18 @@ import { QueryContext, QueryScope } from '../query'
 
 afterEach(() => { jest.useRealTimers() })
 
+it('preserves a drag across parent renders until an offset prop changes', () => {
+  const page = (top: number) => <ScrollView scrollY scrollTop={top} />
+  const screen = render(page(0))
+  const instance = screen.UNSAFE_getByType(ScrollView).instance
+  const scroll = jest.spyOn(instance, 'scrollToOffset')
+  act(() => screen.UNSAFE_getByType(NativeScrollView).props.onScroll(move('y', 185, 50)))
+  screen.rerender(page(0))
+  expect(scroll).not.toHaveBeenCalled()
+  screen.rerender(page(64))
+  expect(scroll).toHaveBeenCalledWith(0, 64)
+})
+
 function move (axis: 'x' | 'y', value: number, timeStamp: number) {
   return { timeStamp, nativeEvent: {
     contentOffset: { x: 0, y: 0, [axis]: value },

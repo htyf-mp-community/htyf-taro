@@ -15,6 +15,24 @@ describe('<Input /> & <Textarea>', () => {
   })
 
   describe('events', () => {
+    it('keeps the uncontrolled default on focus and blur and confirms once per return', () => {
+      const focus = jest.fn(), blur = jest.fn(), confirm = jest.fn(), key = jest.fn()
+      const screen = render(<Input defaultValue='初始值' placeholder='field' onFocus={focus}
+        onBlur={blur} onConfirm={confirm} onKeyDown={key} />)
+      const input = screen.getByPlaceholderText('field')
+      fireEvent(input, 'focus')
+      fireEvent(input, 'keyPress', { nativeEvent: { key: 'Enter' } })
+      fireEvent(input, 'submitEditing', { nativeEvent: { text: '初始值' } })
+      fireEvent(input, 'blur')
+      for (const handler of [focus, blur, confirm, key]) {
+        expect(handler).toHaveBeenCalledTimes(1)
+        expect(handler.mock.calls[0][0].detail.value).toBe('初始值')
+      }
+      fireEvent.changeText(input, '')
+      fireEvent(input, 'submitEditing', { nativeEvent: { text: '' } })
+      expect(confirm.mock.calls[1][0].detail.value).toBe('')
+    })
+
     it('onKeyDown', () => {
       const onKeyDown = jest.fn()
       const { getByPlaceholderText } = render(<Input onKeyDown={onKeyDown} placeholder="placeholder" />)

@@ -144,13 +144,13 @@ const Index = () => {
     } catch { loadFailed() }
   }
 
-  async function choose() {
+  async function choose(compressed: boolean) {
     if (choosing.current || busy) return
     choosing.current = true
     setPicking(true)
     video?.pause()
     try {
-      const res = await Taro.chooseVideo({ sourceType: ['album', 'camera'], maxDuration: 60, camera: 'back', compressed: false })
+      const res = await Taro.chooseVideo({ sourceType: ['album', 'camera'], maxDuration: 60, camera: 'back', compressed })
       useSource(res.tempFilePath)
     } catch (error) {
       const message = (error as { errMsg?: string })?.errMsg
@@ -170,6 +170,9 @@ const Index = () => {
     '1.5 倍速 · playbackRate': ctx => ctx.playbackRate(1.5),
     '恢复原速 · playbackRate': ctx => ctx.playbackRate(1),
     '全屏 · requestFullScreen': ctx => ctx.requestFullScreen({}),
+    '竖屏 · 0°': ctx => ctx.requestFullScreen({ direction: 0 }),
+    '逆时针横屏 · 90°': ctx => ctx.requestFullScreen({ direction: 90 }),
+    '顺时针横屏 · -90°': ctx => ctx.requestFullScreen({ direction: -90 }),
     '退出全屏 · exitFullScreen': ctx => ctx.exitFullScreen(),
     '发送弹幕 · sendDanmu': ctx => ctx.sendDanmu({ text: '红糖云服', color: '#ffffff' }),
     '隐藏状态栏 · hideStatusBar': ctx => ctx.hideStatusBar(),
@@ -224,7 +227,8 @@ const Index = () => {
         <Text className='video-guide'>直接剪辑样片，或选择自己的视频。剪辑和压缩均从原片开始。</Text>
         <Button className='video-primary' type='primary' disabled={!editable || !original || busy} onClick={edit}>剪辑本地视频</Button>
         {!editable && <Text className='video-guide'>当前宿主没有提供 openVideoEditor，请使用带视频编辑模块的客户端。</Text>}
-        <Button className='video-control' disabled={busy} onClick={choose}>选择本地视频 · chooseVideo</Button>
+        <Button className='video-control' disabled={busy} onClick={() => choose(false)}>选择原视频 · chooseVideo</Button>
+        <Button className='video-control' disabled={busy} onClick={() => choose(true)}>选择并压缩 · chooseVideo</Button>
         {!!sample && sample !== original && <Button className='video-control' disabled={busy} onClick={() => useSource(sample)}>使用内置样片</Button>}
         {!!status && <Text className='video-note'>{status}</Text>}
         <Button className='video-control' disabled={filePath === original || !original || busy}

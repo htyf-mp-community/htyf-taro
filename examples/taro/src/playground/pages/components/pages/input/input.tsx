@@ -7,6 +7,8 @@ import "./input.scss";
 
 const PageInput = () => {
   const [value, setValue] = useState('');
+  const [confirmations, setConfirmations] = useState(0);
+  const [confirmed, setConfirmed] = useState('');
 
   const onInput = e => {
     setValue(e.detail.value);
@@ -25,15 +27,20 @@ const PageInput = () => {
           </View>
         </View>
         <View className="components-page__body-example example">
-          <View className="example-header">控制最大输入长度的input</View>
+          <View className="example-header">最多 10 个字，按完成键确认</View>
           <View className="example-body">
             <Input
               type="text"
-              placeholder="最大输入长度为10"
+              defaultValue="红糖云服"
+              placeholder="最多输入 10 个字"
               maxlength={10}
-              onFocus={(val) => { console.log('聚焦', val); }}
-              onBlur={(val) => { console.log('失焦', val); }}
+              confirmType="done"
+              onConfirm={event => {
+                setConfirmed(event.detail.value);
+                setConfirmations(count => count + 1);
+              }}
             />
+            <View>已确认 {confirmations} 次{confirmations > 0 ? ' · ' + (confirmed || '空内容') : ''}</View>
           </View>
         </View>
         <View className="components-page__body-example example">

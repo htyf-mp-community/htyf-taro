@@ -79,6 +79,7 @@ export function createCameraContext (id?: string) {
         session.view = view
         const start = Date.now()
         const recording = view.recordAsync({ maxDuration, mirror: opts.selfieMirror })
+        let started = false
         const result: Promise<Video> = recording.then(record => {
           check()
           if (!record?.uri) throw new Error('no video returned')
@@ -91,11 +92,14 @@ export function createCameraContext (id?: string) {
           return video
         }).finally(cleanup)
         session.result = result
-        void result.catch(error => {
-          if (!session.stopping) console.error('Camera recording interrupted', error)
-        })
+        // Once startRecord has succeeded, a later failure belongs to the
+        // mounted camera. Explicit stops report through stopRecord instead.
+        void result.catch(() => {
+          if (started && !session.stopping) camera.recordingInterrupted?.()
+        }).catch(error => console.error('Camera interruption callback error', error))
         // Propagate an immediate native rejection without waiting for the whole video.
         await Promise.race([recording, Promise.resolve()])
+        started = true
         return {}
       } catch (error) {
         cleanup()

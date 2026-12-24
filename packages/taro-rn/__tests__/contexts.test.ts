@@ -36,6 +36,34 @@ it('resolves one camera per page, including when a second context stops recordin
   await expect(a.stopRecord()).rejects.toMatchObject({ errMsg: 'stopRecord:fail not recording' })
 })
 
+it('reports an interruption after start without settling start twice and allows another recording', async () => {
+  let interrupt!: (error: Error) => void
+  const view = {
+    recordAsync: jest.fn(() => new Promise((_, reject) => { interrupt = reject })),
+    stopRecording: jest.fn(() => interrupt(new Error('stop failed')))
+  }
+  const handle = { ready: async () => view, recordingInterrupted: jest.fn() }
+  ;(getCameraLocator as jest.Mock).mockReturnValue(() => handle)
+  const context = createCameraContext()
+  const success = jest.fn(), fail = jest.fn(), complete = jest.fn(), timeoutCallback = jest.fn()
+  await context.startRecord({ success, fail, complete, timeoutCallback })
+  interrupt(new Error('camera interrupted'))
+  await new Promise(resolve => setImmediate(resolve))
+  expect(handle.recordingInterrupted).toHaveBeenCalledTimes(1)
+  expect(success).toHaveBeenCalledTimes(1)
+  expect(complete).toHaveBeenCalledTimes(1)
+  expect(fail).not.toHaveBeenCalled()
+  expect(timeoutCallback).not.toHaveBeenCalled()
+  await context.startRecord()
+  await expect(context.stopRecord()).rejects.toEqual({ errMsg: 'stopRecord:fail stop failed' })
+  expect(handle.recordingInterrupted).toHaveBeenCalledTimes(1)
+  view.recordAsync.mockRejectedValueOnce(new Error('start failed'))
+  await expect(context.startRecord({ fail })).rejects.toEqual({ errMsg: 'startRecord:fail start failed' })
+  await new Promise(resolve => setImmediate(resolve))
+  expect(fail).toHaveBeenCalledTimes(1)
+  expect(handle.recordingInterrupted).toHaveBeenCalledTimes(1)
+})
+
 it('rejects denied microphone access once and reports missing frame streaming', async () => {
   const camera = { ready: jest.fn() }
   ;(getCameraLocator as jest.Mock).mockReturnValue(() => camera)
@@ -49,9 +77,16 @@ it('rejects denied microphone access once and reports missing frame streaming', 
 })
 
 it('passes seconds to the page video, including fractional positions', () => {
-  const video = { seek: jest.fn(), playbackRate: jest.fn() }
+  const video = { seek: jest.fn(), playbackRate: jest.fn(), fullScreen: jest.fn() }
   ;(getVideoLocator as jest.Mock).mockReturnValue(() => video)
   const ctx = createVideoContext('preview')
+  for (const direction of [0, 90, -90] as const) {
+    ctx.requestFullScreen({ direction })
+    expect(video.fullScreen).toHaveBeenLastCalledWith(true, direction)
+  }
+  expect(() => ctx.requestFullScreen({ direction: 12 as any })).toThrow(/invalid direction/)
+  ctx.exitFullScreen()
+  expect(video.fullScreen).toHaveBeenLastCalledWith(false)
   ctx.seek(12.5)
   ctx.playbackRate(1.5)
   expect(video.seek).toHaveBeenCalledWith(12.5)

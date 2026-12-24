@@ -1,21 +1,9 @@
-/**
- * 其中一点小小不同：
- * selector 跟 multiSelector 实现过程中有点区别，state.value 存的是索引，而 multiSelector 存的是 value 值
- */
-
 import AntPicker from '@ant-design/react-native/lib/picker'
 import * as React from 'react'
 
 import { noop } from '../../utils'
+import { options } from './options'
 import { SelectorProps, SelectorState } from './PropsType'
-
-function convertToObj (item?: any, rangeKey = ''): any {
-  if (typeof item === 'object') {
-    return { value: item[rangeKey], label: item[rangeKey] }
-  } else {
-    return { value: item, label: item }
-  }
-}
 
 export default class Selector extends React.Component<SelectorProps, SelectorState> {
   static defaultProps = {
@@ -34,12 +22,11 @@ export default class Selector extends React.Component<SelectorProps, SelectorSta
 
   static getDerivedStateFromProps (nextProps: SelectorProps, lastState: SelectorState): SelectorState | null {
     let ret: any = null
-    if (nextProps.range !== lastState.pRange) {
+    if (nextProps.range !== lastState.pRange || nextProps.rangeKey !== lastState.pRangeKey) {
       ret = {
         pRange: nextProps.range,
-        range: (nextProps.range || []).map((item) => {
-          return convertToObj(item, nextProps.rangeKey)
-        })
+        pRangeKey: nextProps.rangeKey,
+        range: options(nextProps.range, nextProps.rangeKey)
       }
     }
 
@@ -69,7 +56,7 @@ export default class Selector extends React.Component<SelectorProps, SelectorSta
 
   onChange = (values: any[]): void => {
     const { onChange = noop } = this.props
-    const value = Math.max(0, this.state.range.findIndex((item: any) => item.value === values[0]))
+    const value = this.state.range[values[0]]?.value ?? 0
     onChange({ detail: { value } })
     this.setState({ value, isInOnChangeUpdate: true })
   }

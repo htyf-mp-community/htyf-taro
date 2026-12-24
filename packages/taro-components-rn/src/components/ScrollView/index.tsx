@@ -3,7 +3,7 @@
  *
  * 注意事项：
  *   一般地，ScrollView 外面要套一个 View 并在这个 View 上设置高度，否则会出现 ScrollView 撑满外层出现不能滚动的假象
- *   hack: scrollTop 在设置过一次后经过滚动再次设置时失效，因为 state 没变，所以这时可以通过设置一个比 0 小的值
+ *   scrollTop 和 scrollLeft 仅在值变化时触发定位，避免父组件更新打断滚动。
  *
  * ✔ scrollX(scroll-x): Either-or
  * ✘ scrollY(scroll-y): Either-or
@@ -260,12 +260,6 @@ class _ScrollView extends React.Component<ScrollViewProps<any>, ScrollViewState>
     // A parent may re-render in onScroll. Reapplying a constant scrollTop here
     // would reset the current drag and cancel momentum on every native event.
     if (this.nestedPort.motion) return prevProps.scrollTop !== this.props.scrollTop
-    if (prevProps.scrollTop !== undefined) {
-      return (
-        this._scrollMetrics.offsetY !== this.state.snapScrollTop ||
-        this._scrollMetrics.offsetX !== this.state.snapScrollLeft
-      )
-    }
     return (
       prevState.snapScrollTop !== this.state.snapScrollTop || prevState.snapScrollLeft !== this.state.snapScrollLeft
     )

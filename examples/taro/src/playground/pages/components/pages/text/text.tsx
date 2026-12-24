@@ -31,19 +31,22 @@ const PageView = () => {
           </View>
           <View className='example-body'>
             <View className='example-body__text'>
-              <Text>不支持多          空格文字</Text>
+              <Text>{'默认空格 · A   B'}</Text>
             </View>
             <View className='example-body__text'>
-              <Text space='ensp'>多          空格文字(ensp)</Text>
+              <Text space='ensp'>{'半角空格 · A   B'}</Text>
             </View>
             <View className='example-body__text'>
-              <Text space='nbsp'>多          空格文字(nbsp)</Text>
+              <Text space='emsp'>{'全角空格 · A   B'}</Text>
             </View>
             <View className='example-body__text'>
-              <Text>不解码文字&gt;</Text>
+              <Text space='nbsp'>{'不换行空格 · A   B'}</Text>
             </View>
             <View className='example-body__text'>
-              <Text decode>解码文字&gt;</Text>
+              <Text>{'原始文本 · 3 &gt; 2 &amp; 1 &lt; 2'}</Text>
+            </View>
+            <View className='example-body__text'>
+              <Text decode>{'实体解码 · 3 &gt; 2 &amp; 1 &lt; 2'}</Text>
             </View>
           </View>
         </View>

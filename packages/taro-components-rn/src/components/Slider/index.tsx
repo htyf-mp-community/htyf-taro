@@ -10,7 +10,7 @@
  * - selected-color
  * ✔ activeColor
  * ✔ backgroundColor
- * ✘ blockSize(block-size)
+ * ✔ blockSize(block-size)
  * ✔ blockColor(block-color)
  * ✔ showValue(show-value)
  * ✔ onChange(bindchange)
@@ -80,7 +80,7 @@ class _Slider extends React.Component<SliderProps, SliderState> {
 
   render(): React.ReactNode {
     const { style, min, max, step, disabled, activeColor, backgroundColor, blockColor, showValue } = this.props
-    // @todo dismember style
+    const size = this.props.blockSize ?? 28
     return (
       <View style={styles.wrapper}>
         <Slider
@@ -92,6 +92,7 @@ class _Slider extends React.Component<SliderProps, SliderState> {
           minimumTrackTintColor={activeColor}
           maximumTrackTintColor={backgroundColor}
           thumbTintColor={blockColor}
+          thumbSize={Number.isFinite(size) ? Math.min(28, Math.max(12, size)) : 28}
           onSlidingComplete={this.onSlidingComplete}
           onValueChange={this.onValueChange}
           style={[styles.bar, style as Record<string, unknown>]}

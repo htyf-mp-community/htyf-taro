@@ -1,5 +1,7 @@
 import { QueryScope, datasetOf } from '../query'
 
+afterEach(() => { jest.useRealTimers() })
+
 function target (id: string, x: number, y: number, delay = 0) {
   return {
     props: { id, className: 'card selected', 'data-post-id': 7 },
@@ -44,6 +46,7 @@ it('ignores unmounted nodes and normalizes data-* names without copying other pr
 })
 
 it('delivers intersection threshold crossings and disconnects on page disposal', async () => {
+  jest.useFakeTimers()
   const scope = new QueryScope()
   const item = target('card', 0, 0)
   scope.register(target('parent', 0, 0))
@@ -51,7 +54,8 @@ it('delivers intersection threshold crossings and disconnects on page disposal',
   const seen = jest.fn()
   const observer = scope.intersectionObserver(undefined, { thresholds: [0, 0.5] })
   observer.relativeTo('#parent').observe('#card', seen)
-  const tick = () => new Promise(resolve => setTimeout(resolve, 30))
+  // Flush the observer and both asynchronous measurements independently of machine load.
+  const tick = () => jest.advanceTimersByTimeAsync(30)
   await tick()
   expect(seen).toHaveBeenCalledWith(expect.objectContaining({ id: 'card', intersectionRatio: 1 }))
   item.node = target('card', 0, 90).node

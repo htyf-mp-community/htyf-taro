@@ -16,10 +16,13 @@ const original = global.fetch
 afterEach(() => { global.fetch = original; jest.useRealTimers() })
 
 it('checks concrete component tags, attributes and method option values', () => {
-  for (const schema of ['request.object.method.GET', 'view', 'button', 'button.form-type.reset', 'scroll-view']) {
+  for (const schema of ['request.object.method.GET', 'view', 'button', 'button.form-type.reset', 'scroll-view',
+    'scroll-view.scroll-top', 'label.for', 'text.space.emsp', 'text.decode', 'slider.block-size', 'swiper.duration',
+    'map.bindmarkertap', 'map.bindpoitap', 'map.binderror', 'input.bindconfirm', 'chooseVideo.object.compressed',
+    'chooseMedia.object.count', 'getSystemInfoSync.success.fontSizeSetting']) {
     expect(canIUse(schema)).toBe(true)
   }
-  for (const schema of ['button.open-type.contact', 'request.object.method.MISSING', 'constructor', 'view.fake']) {
+  for (const schema of ['button.open-type.contact', 'request.object.method.MISSING', 'constructor', 'view.fake', 'text.space.other']) {
     expect(canIUse(schema)).toBe(false)
   }
 })

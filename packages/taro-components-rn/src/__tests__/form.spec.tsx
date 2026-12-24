@@ -2,9 +2,27 @@ import { fireEvent, render } from '@testing-library/react-native'
 import * as React from 'react'
 import { View } from 'react-native'
 import Button from '../components/Button'
+import Checkbox from '../components/Checkbox'
+import CheckboxGroup from '../components/CheckboxGroup'
 import Form from '../components/Form'
 import Input from '../components/Input'
 import Textarea from '../components/Textarea'
+
+it('submits only mounted checkboxes after removing, reordering and clearing options', () => {
+  const submit = jest.fn()
+  const page = (items: string[]) => <Form onSubmit={submit}>
+    <CheckboxGroup name='items'>
+      {items.map(value => <View key={value}><Checkbox value={value} checked /></View>)}
+    </CheckboxGroup>
+    <Button formType='submit'>submit</Button>
+  </Form>
+  const screen = render(page(['A', 'B', 'C']))
+  for (const items of [['A', 'B', 'C'], ['C', 'A'], []]) {
+    screen.rerender(page(items))
+    fireEvent.press(screen.getByText('submit'))
+  }
+  expect(submit.mock.calls.map(([event]) => event.detail.value.items)).toEqual([['A', 'B', 'C'], ['C', 'A'], []])
+})
 
 it('submits live values, preserves event data and resets without mutating earlier results', () => {
   const submit = jest.fn()

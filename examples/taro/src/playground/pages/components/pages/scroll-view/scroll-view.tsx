@@ -48,12 +48,11 @@ function NestedExample({ close }: { close: () => void }) {
   );
 }
 
-export default class PageView extends React.Component {
+export default class PageView extends React.Component<{}, { nested: boolean, list: number[] }> {
   state = {
     nested: false,
     list: [1,2,3]
   }
-  initNum = 3;
   render() {
     if (this.state.nested) return <NestedExample close={() => this.setState({ nested: false })} />;
     return (
@@ -92,10 +91,11 @@ export default class PageView extends React.Component {
           </View>
 
           <View className='components-page__body-example example scroll-view'>
-            <View className='example-header'>Vertical 纵向滚动</View>
+            <View className='example-header'>纵向滚动 · 到底部加载下一项，保留当前位置</View>
             <View className='example-body'>
               <ScrollView
                 scrollY
+                scrollTop={0}
                 upperThreshold={0}
                 onScrollToUpper={() => {
                   Taro.showToast({
@@ -110,11 +110,7 @@ export default class PageView extends React.Component {
                     icon: "success",
                     duration: 1000
                   });
-                  const {list} = this.state;
-                  list.push(++this.initNum);
-                  this.setState({
-                    list
-                  });
+                  this.setState(({ list }) => ({ list: [...list, list.length + 1] }));
                 }}
                 scrollWithAnimation
                 className='example-body__scroll-view example-body__scroll-view--V'

@@ -41,7 +41,8 @@ function MapScreen ({ latitude, longitude, name, address, scale, close, accept }
       }}><Text style={styles.action}>{pending ? '定位中' : '确定'}</Text></Pressable> : <View style={{ width: 32 }} />}
     </View>
     <LocationMap latitude={latitude} longitude={longitude} scale={scale ?? (accept ? 16 : 18)}
-      onClick={accept && !pending ? setSelected : undefined} markers={[{ id: 1, ...selected, title: name }]} />
+      onClick={accept && !pending ? ({ latitude, longitude }) => setSelected({ latitude, longitude }) : undefined}
+      markers={[{ id: 1, ...selected, title: name }]} />
     <View style={[styles.details, { paddingBottom: 16 + Math.max(0, layout.windowHeight - (layout.safeArea?.bottom ?? layout.windowHeight)) }]}>
       {accept ? <Text style={styles.title}>点击地图调整位置</Text> : !!address && <Text style={styles.title}>{address}</Text>}
       <Text style={styles.secondary}>{selected.latitude.toFixed(6)}, {selected.longitude.toFixed(6)}</Text>

@@ -16,7 +16,10 @@ jest.mock('expo-video', () => {
       playing: false,
       status: 'readyToPlay',
     })),
-    VideoView: (props) => React.createElement(View, { ...props, testID: 'video-view' }),
+    VideoView: React.forwardRef((props, ref) => {
+      React.useImperativeHandle(ref, () => ({ enterFullscreen: async () => {}, exitFullscreen: async () => {} }))
+      return React.createElement(View, { ...props, testID: 'video-view' })
+    }),
   }
 })
 
@@ -87,4 +90,25 @@ it('tracks native picture events only after confirmation and cleans up on unmoun
   expect(scope.players.windows.active()).toBe(false)
   view.onPictureInPictureStart()
   expect(scope.players.windows.active()).toBe(false)
+})
+
+it('uses the requested orientation for one fullscreen session and restores the prop on exit', () => {
+  const { QueryContext, QueryScope } = require('../query')
+  const { act } = require('@testing-library/react-native')
+  const scope = new QueryScope()
+  const change = jest.fn()
+  const mounted = render(<QueryContext.Provider value={scope}>
+    <Video src='clip.mp4' id='clip' direction={-90} onFullscreenChange={change} />
+  </QueryContext.Provider>)
+  const view = () => mounted.getByTestId('video-view').props
+  const ctx = scope.videoLocator('clip')()
+  for (const [direction, orientation] of [[90, 'landscapeLeft'], [0, 'portraitUp'], [-90, 'landscapeRight']] as const) {
+    act(() => ctx.fullScreen(true, direction))
+    expect(view().fullscreenOptions.orientation).toBe(orientation)
+    act(() => view().onFullscreenEnter())
+    expect(change.mock.calls.at(-1)[0].detail.direction).toBe(direction ? 'horizontal' : 'vertical')
+    act(() => view().onFullscreenExit())
+    expect(view().fullscreenOptions.orientation).toBe('landscapeRight')
+  }
+  mounted.unmount()
 })

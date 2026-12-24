@@ -11,6 +11,7 @@ const maxZoom = 10
 export interface CameraHandle {
   ready(mode: 'video' | 'picture'): Promise<CameraView>
   zoom(value: number): number
+  recordingInterrupted?(): void
 }
 
 export class _Camera extends Component<CameraProps, CameraState> {
@@ -27,6 +28,11 @@ export class _Camera extends Component<CameraProps, CameraState> {
   private expoCameraRef = React.createRef<CameraView>()
 
   private controller: CameraHandle = {
+    recordingInterrupted: () => {
+      if (!this.active || !this.permitted()) return
+      if (this.props.onStop) this.props.onStop({ type: 'stop', detail: {} } as any)
+      else this.onError({ message: 'recording interrupted' })
+    },
     ready: async mode => {
       const current = this.expoCameraRef.current
       if (!this.active || !this.permitted() || !current || this.waiting) throw new Error('camera unavailable')

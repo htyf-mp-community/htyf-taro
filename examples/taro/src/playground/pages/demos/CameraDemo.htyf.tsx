@@ -92,7 +92,11 @@ export default function CameraDemo() {
         }} />
         <Control label='停止录像' disabled={!recording || busy} run={() => {
           wait(true)
-          camera?.stopRecord({ success: finish, fail: failed })
+          camera?.stopRecord({ success: finish, fail: error => {
+            reset()
+            mount(false)
+            show('录像未完成，请重新开启相机。' + error.errMsg)
+          } })
         }} />
       </View>
       <Hint>{scan ? '退出扫码后可拍照和录像。' : '相机就绪后可拍照或开始录像。停止录像后可切换镜头。'}</Hint>

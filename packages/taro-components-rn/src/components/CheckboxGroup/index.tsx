@@ -1,7 +1,5 @@
 /**
  * ✔ onChange(bindchange)
- *
- * @warn No support of props FOR, you must put checkbox below label straightly.
  */
 
 import * as React from 'react'
@@ -68,6 +66,8 @@ class _CheckboxGroup extends React.Component<CheckboxGroupProps> {
 
     this.tmpIndex = 0
     const mapChildren = this.findAndAttachCb(children)
+    // Removed children must not contribute to subsequent changes or form submissions.
+    this.values.length = this.tmpIndex
     _onGroupDataInitial(this.getDataFromValues())
 
     return (

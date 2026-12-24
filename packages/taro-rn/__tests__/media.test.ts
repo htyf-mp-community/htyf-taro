@@ -106,11 +106,59 @@ describe('media', () => {
   })
 })
 
+jest.mock('react-native-media-toolkit', () => ({ MediaToolkit: {
+  compressVideo: jest.fn(async () => ({ uri: 'file:///compressed.mp4', size: 50, width: 120, height: 180, duration: 2000 })),
+  getThumbnail: jest.fn(async () => ({ uri: 'file:///cover.jpg' }))
+} }))
+
 describe('media pickers', () => {
   const { createMediaApi } = require('../src/lib/mediaPicker')
   const { launchImageLibraryAsync, launchCameraAsync } = require('expo-image-picker')
   const picker = createMediaApi(async () => undefined)
   const asset = { uri: 'clip', type: 'video', fileSize: 88, width: 200, height: 300, duration: 2500 }
+  const { MediaToolkit } = require('react-native-media-toolkit')
+
+  it('selects up to twenty mixed items in order and registers video covers', async () => {
+    const allow = jest.fn()
+    const api = createMediaApi(async () => 1, allow)
+    const images = Array.from({ length: 21 }, (_, i) => ({ type: 'image', uri: 'file:///' + i + '.jpg' }))
+    launchImageLibraryAsync.mockResolvedValueOnce({ assets: [images[0], asset, ...images.slice(1)] })
+    const res = await api.chooseMedia({ count: 25, sourceType: ['album'], sizeType: ['compressed'] })
+    expect(launchImageLibraryAsync).toHaveBeenLastCalledWith(expect.objectContaining({ selectionLimit: 20 }))
+    expect(res.type).toBe('mix')
+    expect(res.tempFiles).toHaveLength(20)
+    expect(res.tempFiles[1]).toMatchObject({ tempFilePath: 'file:///compressed.mp4', size: 50,
+      width: 120, height: 180, duration: 2, thumbTempFilePath: 'file:///cover.jpg' })
+    expect(allow).toHaveBeenCalledWith('file:///compressed.mp4')
+    expect(allow).toHaveBeenCalledWith('file:///cover.jpg')
+    launchImageLibraryAsync.mockResolvedValueOnce({ assets: images })
+    expect((await api.chooseImage({ count: 20, sourceType: ['album'] })).tempFiles).toHaveLength(9)
+  })
+
+  it('compresses chooseVideo by default and preserves the original when requested', async () => {
+    MediaToolkit.compressVideo.mockClear()
+    launchImageLibraryAsync.mockResolvedValueOnce({ assets: [asset] }).mockResolvedValueOnce({ assets: [asset] })
+    const original = await picker.chooseVideo({ sourceType: ['album'], compressed: false })
+    expect(original.tempFilePath).toBe('clip')
+    expect(MediaToolkit.compressVideo).not.toHaveBeenCalled()
+    const compressed = await picker.chooseVideo({ sourceType: ['album'] })
+    expect(compressed.tempFilePath).toBe('file:///compressed.mp4')
+    expect(MediaToolkit.compressVideo).toHaveBeenCalledTimes(1)
+    expect(MediaToolkit.getThumbnail).toHaveBeenLastCalledWith(compressed.tempFilePath, expect.any(Object))
+  })
+
+  it('fails atomically when a selected video cannot be processed', async () => {
+    const allow = jest.fn(), fail = jest.fn(), complete = jest.fn(), success = jest.fn()
+    const api = createMediaApi(async () => 1, allow)
+    launchImageLibraryAsync.mockResolvedValueOnce({ assets: [{ uri: 'file:///photo.jpg', type: 'image' }, asset] })
+    MediaToolkit.compressVideo.mockRejectedValueOnce(new Error('encode failed'))
+    await expect(api.chooseMedia({ sourceType: ['album'], sizeType: ['compressed'], fail, complete, success }))
+      .rejects.toMatchObject({ errMsg: expect.stringContaining('encode failed') })
+    expect(allow).not.toHaveBeenCalled()
+    expect(success).not.toHaveBeenCalled()
+    expect(fail).toHaveBeenCalledTimes(1)
+    expect(complete).toHaveBeenCalledTimes(1)
+  })
 
   it('keeps the chooseMedia envelope for a video-only selection and converts milliseconds', async () => {
     launchImageLibraryAsync.mockResolvedValueOnce({ assets: [asset] })
@@ -121,7 +169,7 @@ describe('media pickers', () => {
 
   it('passes camera and count, and preserves the distinct chooseVideo response', async () => {
     launchCameraAsync.mockResolvedValueOnce({ assets: [asset] })
-    const result = await picker.chooseVideo({ sourceType: ['camera'], camera: 'front' })
+    const result = await picker.chooseVideo({ sourceType: ['camera'], camera: 'front', compressed: false })
     expect(launchCameraAsync).toHaveBeenCalledWith(expect.objectContaining({ cameraType: 'front', selectionLimit: 1 }))
     expect(result).toMatchObject({ tempFilePath: 'clip', duration: 2.5, errMsg: 'chooseVideo:ok' })
   })

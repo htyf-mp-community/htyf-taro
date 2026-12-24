@@ -125,6 +125,54 @@ it('plays once, replaces the source, removes one listener and ignores stale nati
   b.dispose()
 })
 
+it('keeps stopped audio at zero when an earlier seek or native progress arrives late', async () => {
+  const device = player()
+  let finish!: () => void
+  device.seekTo.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve }))
+  ;(createAudioPlayer as jest.Mock).mockReturnValueOnce(device)
+  const session = createAudioSession(x => x)
+  const ctx = session.api.createInnerAudioContext()
+  const seeked = jest.fn(), stopped = jest.fn()
+  ctx.onSeeked(seeked)
+  ctx.onStop(stopped)
+  ctx.src = 'sample.mp3'
+  device.currentTime = 3
+  ctx.seek(8)
+  ctx.stop()
+  finish()
+  await settle()
+  device.status({ currentTime: 8, playing: true })
+  expect(ctx.currentTime).toBe(0)
+  expect(ctx.paused).toBe(true)
+  expect(stopped).toHaveBeenCalledTimes(1)
+  expect(seeked).not.toHaveBeenCalled()
+  ctx.seek(2)
+  await settle()
+  expect(ctx.currentTime).toBe(2)
+  expect(seeked).toHaveBeenCalledTimes(1)
+  session.dispose()
+})
+
+it('only finishes the most recent seek on the same audio source', async () => {
+  const device = player()
+  let finish!: () => void
+  device.seekTo.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve }))
+  ;(createAudioPlayer as jest.Mock).mockReturnValueOnce(device)
+  const session = createAudioSession(x => x)
+  const ctx = session.api.createInnerAudioContext()
+  const seeked = jest.fn()
+  ctx.onSeeked(seeked)
+  ctx.src = 'sample.mp3'
+  ctx.seek(8)
+  ctx.seek(2)
+  await settle()
+  finish()
+  await settle()
+  expect(ctx.currentTime).toBe(2)
+  expect(seeked).toHaveBeenCalledTimes(1)
+  session.dispose()
+})
+
 it('does not play if the context is destroyed while audio mode changes', async () => {
   const device = player()
   ;(createAudioPlayer as jest.Mock).mockReturnValueOnce(device)

@@ -12,7 +12,13 @@ export function createVideoContext (id: string): Taro.VideoContext {
       locate().seek(seconds)
     },
     playbackRate: rate => locate().playbackRate(rate),
-    requestFullScreen: () => locate().fullScreen(true),
+    requestFullScreen: (options = {}) => {
+      const direction = options.direction
+      if (direction != null && direction !== 0 && direction !== 90 && direction !== -90) {
+        throw new Error('requestFullScreen:fail invalid direction')
+      }
+      locate().fullScreen(true, direction)
+    },
     exitFullScreen: () => locate().fullScreen(false),
     showStatusBar: () => locate().statusBar(false),
     hideStatusBar: () => locate().statusBar(true),

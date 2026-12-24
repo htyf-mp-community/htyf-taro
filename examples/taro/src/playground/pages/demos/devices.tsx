@@ -57,6 +57,7 @@ export function MapDemo() {
   const [show, setShow] = useState(false)
   const [locate, setLocate] = useState(false)
   const [clusterEvent, setClusterEvent] = useState('')
+  const [mapEvent, setMapEvent] = useState('')
   const bound = useRef(false)
   const map = () => Taro.createMapContext('demo-map')
   const delta = (x: number, y: number) => ({
@@ -79,8 +80,15 @@ export function MapDemo() {
     <Hint>默认展示成都中心点。地图依赖宿主服务，定位需单独授权。</Hint>
     <Action label='显示地图' run={() => setShow(true)} />
     {show && <>
-      <Map showLocation={locate} id='demo-map' style={{ height: 240, width: '100%' }} {...point} scale={14} onError={() => Taro.showToast({ title: '地图服务不可用', icon: 'none' })}
+      <Map showLocation={locate} id='demo-map' style={{ height: 240, width: '100%' }} {...point} scale={14}
+        onMarkerTap={event => setMapEvent('已点选标记 ' + event.detail.markerId)}
+        onPoiTap={event => setMapEvent('已点选地点 · ' + event.detail.name)}
+        onError={() => {
+          setMapEvent('地图未能加载，请检查网络和地图服务。')
+          Taro.showToast({ title: '地图服务不可用', icon: 'none' })
+        }}
         markers={[{ id: 1, ...point, iconPath: '', title: '示例位置' }]} />
+      <Hint>{mapEvent || '点击地图标记或地图服务提供的兴趣点，查看事件结果。'}</Hint>
     </>}
     <View className='demo-card'>
       <Text className='demo-link'>标记与路线</Text>

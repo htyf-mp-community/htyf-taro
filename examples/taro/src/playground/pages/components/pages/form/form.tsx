@@ -168,7 +168,6 @@ export default class PageForm extends React.Component<any, IState> {
                     return (
                       <Label
                         className="example-body__radio-group-item"
-                        for={item.key}
                         key={item.key}
                       >
                         <Radio value={item.key} checked={item.checked} />
@@ -193,7 +192,6 @@ export default class PageForm extends React.Component<any, IState> {
                     return (
                       <Label
                         className="example-body__checkbox-group-item"
-                        for={item.key}
                         key={item.key}
                       >
                         <Checkbox value={item.key} checked={item.checked} />

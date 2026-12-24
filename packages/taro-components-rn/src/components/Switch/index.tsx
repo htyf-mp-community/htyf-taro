@@ -21,9 +21,10 @@ import {
 
 import { noop } from '../../utils'
 import Checkbox from '../Checkbox'
+import { LabelTarget } from '../Label/target'
 import { SwitchProps, SwitchState } from './PropsType'
 
-class _Switch extends React.Component<SwitchProps, SwitchState> {
+class _Switch extends LabelTarget<SwitchProps, SwitchState> {
   static displayName = '_Switch'
   static defaultProps = {
     type: 'switch',
@@ -67,13 +68,13 @@ class _Switch extends React.Component<SwitchProps, SwitchState> {
   }
 
   _simulateNativePress = (): void => {
+    if (this.props.disabled) return
     const { type } = this.props
     if (type === 'checkbox') {
       const node = this.$touchable.current as Checkbox
       node && node._simulateNativePress?.()
     } else {
-      // this.$touchable._onChange()
-      this.setState({ checked: !this.state.checked })
+      this.onCheckedChange(!this.state.checked)
     }
   }
 

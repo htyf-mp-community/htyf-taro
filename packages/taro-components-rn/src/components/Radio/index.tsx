@@ -12,11 +12,12 @@ import * as React from 'react'
 
 import { noop } from '../../utils'
 import Icon from '../Icon'
+import { LabelTarget } from '../Label/target'
 import View from '../View'
 import { RadioProps, RadioState } from './PropsType'
 import styles from './styles'
 
-class _Radio extends React.Component<RadioProps, RadioState> {
+class _Radio extends LabelTarget<RadioProps, RadioState> {
   static displayName = '_Radio'
   static defaultProps = {
     value: '',
@@ -24,7 +25,7 @@ class _Radio extends React.Component<RadioProps, RadioState> {
   }
 
   static getDerivedStateFromProps(props: RadioProps, state: RadioState): RadioState | null {
-    return props.checked !== state.checked
+    return props.checked !== undefined && props.checked !== state.checked
       ? {
         checked: !!props.checked
       }

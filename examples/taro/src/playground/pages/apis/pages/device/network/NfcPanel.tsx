@@ -148,7 +148,8 @@ export default function NfcPanel () {
       <Button className='radio-button' disabled={!supported || busy || mode === 'hce'} onClick={() => toggle('reader')}>
         {mode === 'reader' ? '停止读卡' : '扫描 NFC 标签'}
       </Button>
-      <Button className='radio-button' disabled={busy || mode !== 'reader' || !tag?.techs.includes('Ndef')} onClick={() => run(write)}>写入测试文本 HTYF NFC</Button>
+      <Button className='radio-button' disabled={busy || mode !== 'reader' || !tag?.techs.includes('Ndef') || (ndefOnly && !tag?.id?.byteLength)} onClick={() => run(write)}>写入测试文本 HTYF NFC</Button>
+      {ndefOnly && tag && !tag.id?.byteLength && <Text className='wifi-help'>已读到 NDEF 数据，系统未提供标签标识，本次不能核对写入目标。</Text>}
       {mode === 'reader' && <Text className='wifi-help'>已收到 {messageCount} 次 NDEF 消息</Text>}
     </View>
     <View className='wifi-panel'>

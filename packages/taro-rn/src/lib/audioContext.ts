@@ -22,9 +22,12 @@ function audioContext (settings: Settings, resolve: Resolve, release: () => void
   let disposed = false, loaded = false, playing = false, buffering = false, restart = true
   let source = '', volume = 1, rate = 1, loop = false, muted = true, generation = 0
   let position = 0, duration = 0, buffered = 0
+  let seekGeneration = 0, stopped = false
 
   function closePlayer () {
     ++generation
+    ++seekGeneration
+    stopped = false
     subscription?.remove()
     subscription = undefined
     const old = player
@@ -38,6 +41,8 @@ function audioContext (settings: Settings, resolve: Resolve, release: () => void
     if (!disposed) errors.emit({ errCode, errMsg: cause instanceof Error ? cause.message : String(cause) })
   }
   function update (status: AudioStatus) {
+    // pause() and an in-flight seek can still deliver pre-stop positions.
+    if (stopped) return
     if (status.error) {
       playing = false
       restart = true
@@ -85,8 +90,9 @@ function audioContext (settings: Settings, resolve: Resolve, release: () => void
       const current = prepare()
       await playbackMode({ ...settings, obeyMuteSwitch: settings.obeyMuteSwitch ?? muted })
       if (ticket !== generation) return
-      if (restart && (api.startTime || position)) await current.seekTo(api.startTime)
+      if (restart && (stopped || api.startTime || position)) await current.seekTo(api.startTime)
       if (ticket !== generation) return
+      stopped = false
       restart = false
       current.play()
     } catch (reason) {
@@ -137,6 +143,8 @@ function audioContext (settings: Settings, resolve: Resolve, release: () => void
     stop () {
       const ticket = ++generation
       if (!player) return
+      ++seekGeneration
+      stopped = true
       playing = false
       restart = true
       position = 0
@@ -150,13 +158,16 @@ function audioContext (settings: Settings, resolve: Resolve, release: () => void
       if (!Number.isFinite(value) || value < 0) return fail('invalid position')
       try {
         const current = prepare()
-        seeking.emit({})
+        const ticket = ++seekGeneration
+        stopped = false
         restart = false
+        seeking.emit({})
+        if (ticket !== seekGeneration) return
         void current.seekTo(value).then(() => {
-          if (current !== player) return
+          if (ticket !== seekGeneration) return
           position = value
           seeked.emit({})
-        }, reason => { if (current === player) fail(reason) })
+        }, reason => { if (ticket === seekGeneration) fail(reason) })
       } catch (reason) { fail(reason) }
     },
     destroy () {

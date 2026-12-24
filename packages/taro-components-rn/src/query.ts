@@ -132,6 +132,16 @@ export class QueryScope {
   }
 
   private cameras = new Map<string, CameraHandle>()
+  private labelTargets = new Map<string, () => void>()
+
+  registerLabelTarget (id: string, press: () => void) {
+    this.labelTargets.set(id, press)
+    return () => { if (this.labelTargets.get(id) === press) this.labelTargets.delete(id) }
+  }
+
+  pressLabelTarget (id: string) {
+    this.labelTargets.get(id)?.()
+  }
   readonly players = new PagePlayers()
   private videos = new Map<string, VideoHandle>()
 
@@ -244,6 +254,7 @@ export class QueryScope {
     this.teardown.forEach(disconnect => disconnect())
     this.focused = undefined
     this.cameras.clear()
+    this.labelTargets.clear()
     this.players.dispose()
     this.videos.clear()
     this.maps.clear()

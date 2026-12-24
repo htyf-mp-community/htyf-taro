@@ -11,6 +11,9 @@ for (const name of Object.keys(unsupported)) available.delete(name)
 
 export function canIUse (schema: string): boolean {
   if (typeof schema !== 'string') return false
+  if (schema === 'getStorage.object.encrypt' || schema === 'setStorage.object.encrypt') {
+    return hostClient()?.taro?.canIUse?.(schema) ?? false
+  }
   if (schema === 'getBatteryInfoSync' && Platform.OS === 'ios') return false
   if (schema === 'openSystemBluetoothSetting' && Platform.OS !== 'android') return false
   if (/^requestSubscribe(?:Device)?Message(?:\.|$)/.test(schema)) {

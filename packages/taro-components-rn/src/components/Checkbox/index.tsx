@@ -14,11 +14,12 @@ import * as React from 'react'
 
 import { noop } from '../../utils'
 import Icon from '../Icon'
+import { LabelTarget } from '../Label/target'
 import View from '../View'
 import { CheckboxProps, CheckboxState } from './PropsType'
 import styles from './styles'
 
-class _Checkbox extends React.Component<CheckboxProps, CheckboxState> {
+class _Checkbox extends LabelTarget<CheckboxProps, CheckboxState> {
   static displayName = '_Checkbox'
   static defaultProps = {
     value: '',
@@ -26,7 +27,7 @@ class _Checkbox extends React.Component<CheckboxProps, CheckboxState> {
   }
 
   static getDerivedStateFromProps(props: CheckboxProps, state: CheckboxState): CheckboxState | null {
-    return props.checked !== state.checked
+    return props.checked !== undefined && props.checked !== state.checked
       ? {
         checked: !!props.checked
       }

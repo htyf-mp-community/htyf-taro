@@ -113,6 +113,8 @@ const fields: Record<string, readonly string[]> = {
   'LivePlayerContext.snapshot.object.sourceType': ['stream'],
   'LivePlayerContext.requestFullScreen': [], 'LivePlayerContext.exitFullScreen': [],
   'LivePlayerContext.requestPictureInPicture': [], 'LivePlayerContext.exitPictureInPicture': [],
+  'video.direction': ['0', '90', '-90'], 'video.bindfullscreenchange': [],
+  'VideoContext.requestFullScreen.object.direction': ['0', '90', '-90'],
   'VideoContext.play': [], 'VideoContext.pause': [], 'VideoContext.stop': [], 'VideoContext.seek': [],
   'VideoContext.playbackRate': [], 'VideoContext.requestFullScreen': [], 'VideoContext.exitFullScreen': [],
   'MapContext.getCenterLocation': [], 'MapContext.getScale': [], 'MapContext.getRegion': [],
@@ -162,6 +164,15 @@ const fields: Record<string, readonly string[]> = {
   'page-meta.bindresize': [],
   'page-meta.bindscrolldone': [],
   'scroll-view.scroll-into-view': [],
+  'scroll-view.scroll-top': [], 'scroll-view.scroll-left': [],
+  'input.bindinput': [], 'input.bindconfirm': [], 'label.for': [],
+  'slider.block-size': [], 'swiper.duration': [],
+  'text.space': ['ensp', 'emsp', 'nbsp'], 'text.decode': [],
+  'map.bindmarkertap': [], 'map.bindcallouttap': [], 'map.bindpoitap': [], 'map.binderror': [], 'map.bindtap': [],
+  'chooseMedia.object.count': [], 'chooseMedia.object.sizeType': ['original', 'compressed'],
+  'chooseMedia.success.tempFiles.thumbTempFilePath': [], 'chooseVideo.object.compressed': [],
+  'getAppBaseInfo.success.fontSizeSetting': [], 'getAppBaseInfo.success.fontSizeScaleFactor': [],
+  'getSystemInfo.success.fontSizeSetting': [], 'getSystemInfoSync.success.fontSizeSetting': [],
   'view.hover-class': []
 }
 

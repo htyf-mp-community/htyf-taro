@@ -1,8 +1,5 @@
 /**
  * ✔ onChange(bindchange)
- *
- * @warn No support for props FOR, you must put <Radio /> below <RadioGroup /> straightly.
- * @warn unstable
  */
 
 import * as React from 'react'

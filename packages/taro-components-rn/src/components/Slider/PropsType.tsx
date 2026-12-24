@@ -22,6 +22,7 @@ export interface SliderProps extends FormItemProps {
   activeColor: string
   backgroundColor: string
   blockColor: string
+  blockSize?: number
   showValue?: boolean
   onChange?: (event: CallbackEvent) => void
   onChanging?: (event: CallbackEvent) => void

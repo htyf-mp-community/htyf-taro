@@ -9,8 +9,8 @@ export const storageApi = {
   setStorageSync: (key: string, data: unknown) => Taro.setStorageSync(prefix + key, data),
   getStorageSync: (key: string) => Taro.getStorageSync(prefix + key),
   removeStorageSync: (key: string) => Taro.removeStorageSync(prefix + key),
-  setStorage: (options: Taro.setStorage.Option) => Taro.setStorage({ ...options, key: prefix + options.key }),
-  getStorage: (options: Taro.getStorage.Option<unknown>) => Taro.getStorage({ ...options, key: prefix + options.key }),
+  setStorage: (options: Taro.setStorage.Option & { encrypt?: boolean }) => Taro.setStorage({ ...options, key: prefix + options.key }),
+  getStorage: (options: Taro.getStorage.Option<unknown> & { encrypt?: boolean }) => Taro.getStorage({ ...options, key: prefix + options.key }),
   getStorageInfo: (options: Taro.getStorageInfo.Option = {}) => {
     return readInfo().then(result => {
       const info = { ...result, errMsg: 'getStorageInfo:ok', keys: result.keys.filter(key => key.startsWith(prefix)).map(key => key.slice(prefix.length)) }

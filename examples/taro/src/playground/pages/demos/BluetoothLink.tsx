@@ -53,7 +53,8 @@ export default function BluetoothLink({ blocked, onActive }: Props) {
   const [messages, setMessages] = useState<Message[]>([])
   const bytes = byteLength(draft)
   const adapter = Taro.canIUse('openBluetoothAdapter')
-  const host = adapter && Taro.canIUse('createBLEPeripheralServer') && Taro.canIUse('getRandomValues') && Taro.canIUse('createCanvasContext')
+  const directed = Taro.canIUse('BLEPeripheralServer.writeCharacteristicValue.object.peerId')
+  const host = adapter && directed && Taro.canIUse('createBLEPeripheralServer') && Taro.canIUse('getRandomValues') && Taro.canIUse('createCanvasContext')
   const scan = adapter && Taro.canIUse('scanCode') && Taro.canIUse('createBLEConnection')
 
   useEffect(() => () => {
@@ -126,7 +127,9 @@ export default function BluetoothLink({ blocked, onActive }: Props) {
         <Control label='扫码连接' active run={() => start('central')} disabled={blocked || !scan} />
       </View>
       {blocked && <Hint>请先结束手动操作并关闭下方蓝牙适配器。</Hint>}
-      {!host && <Hint>当前环境不支持生成连接码或蓝牙外设广播。</Hint>}
+      {!host && <Hint>{adapter && !directed
+        ? '当前宿主不支持定向蓝牙通知，请更新红糖云服或改用扫码端。'
+        : '当前环境不支持生成连接码或蓝牙外设广播。'}</Hint>}
       {!scan && <Hint>当前环境不支持相机扫码或 BLE 连接。</Hint>}
     </>}
     {!!code && link.current && <Invitation code={code} link={link.current} />}

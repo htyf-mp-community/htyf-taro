@@ -22,6 +22,7 @@ export interface SwiperProps {
   autoplay?: boolean
   current: number
   interval: number
+  duration?: number
   circular?: boolean
   vertical?: boolean
   onChange?: (evt: EventOnChange) => void
@@ -32,7 +33,7 @@ export interface PaginationProps {
   vertical?: boolean
   current: number
   count: number
-  styles: any
+  styles?: any
   dotStyle?: StyleProp<ViewStyle>
   dotActiveStyle?: StyleProp<ViewStyle>
 }

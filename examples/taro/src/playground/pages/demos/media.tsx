@@ -1,26 +1,39 @@
 import { useEffect, useRef, useState } from 'react'
 import Taro from '@tarojs/taro'
-import { Audio, Image, Text } from '@tarojs/components'
-import { Action, Actions, confirmAction, Field, Hint, https, Listen } from './shared'
+import { Audio, Image, Text, View } from '@tarojs/components'
+import { Action, Actions, confirmAction, Control, Field, Hint, https, Listen } from './shared'
 import { InnerPlayer } from './AudioControls.htyf'
 import { Recorder } from './Recorder.htyf'
 import './index.scss'
 
 export function Media() {
-  const [src, update] = useState('')
-  const [video, setVideo] = useState(false)
+  const [files, setFiles] = useState<Taro.chooseMedia.ChooseMedia[]>([])
+  const [current, select] = useState(0)
+  const file = files[current]
+  const src = file?.tempFilePath
+  const video = file?.fileType === 'video'
+  const preview = video ? file.thumbTempFilePath : src
+  function update(tempFilePath: string) {
+    setFiles(items => items.map(item => item === file ? { ...item, tempFilePath } : item))
+  }
   return <>
-    <Action label='从相册选择图片或视频' run={async () => {
-      const result = await Taro.chooseMedia({ sourceType: ['album'], mediaType: ['image', 'video'], count: 1 })
-      const file = result.tempFiles[0]
-      if (!file) return '未选择'
-      update(file.tempFilePath)
-      setVideo(file.fileType === 'video' || result.type === 'video')
-      return { type: file.fileType || result.type, size: file.size }
+    <Action label='从相册选择图片或视频（最多 20 项）' run={async () => {
+      const result = await Taro.chooseMedia({ sourceType: ['album'], mediaType: ['image', 'video'], count: 20 })
+      if (!result.tempFiles.length) return '未选择'
+      select(0)
+      setFiles(result.tempFiles.map(item => ({ ...item, fileType: item.fileType || result.type })))
+      return { type: result.type, count: result.tempFiles.length }
     }} />
     {!!src && <>
-      {!video && <Image src={src} mode='aspectFit' style={{ width: '100%', height: 180 }} />}
-      <Action label='previewMedia' run={() => Taro.previewMedia({ sources: [{ url: src, type: video ? 'video' : 'image' }] })} />
+      <Hint>{current + 1} / {files.length} · {video ? '视频' : '图片'}</Hint>
+      {!!preview && <Image src={preview} mode='aspectFit' style={{ width: '100%', height: 180 }} />}
+      {files.length > 1 && <View className='demo-controls'>
+        <Control label='上一项' disabled={current === 0} run={() => select(current - 1)} />
+        <Control label='下一项' disabled={current === files.length - 1} run={() => select(current + 1)} />
+      </View>}
+      <Action label='previewMedia' run={() => Taro.previewMedia({
+        current, sources: files.map(item => ({ url: item.tempFilePath, type: item.fileType === 'video' ? 'video' : 'image' }))
+      })} />
       {video ? <Actions items={{
         getVideoInfo: () => Taro.getVideoInfo({ src }),
         '保存到相册': async () => await confirmAction('在相册中保存该视频的副本？')

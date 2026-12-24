@@ -11,6 +11,7 @@ export type SelectorProps = Partial<PickerSelectorProps>
 
 export interface SelectorState extends BaseState<number | string> {
   pRange: any[] | undefined
+  pRangeKey?: string
   range: any[]
   isInOnChangeUpdate: boolean
 }
@@ -39,5 +40,6 @@ export interface MultiSelectorProps extends Partial<PickerMultiSelectorProps> {
 export interface MultiSelectorState extends BaseState<any[]> {
   cols: number
   pRange: any[]
+  pRangeKey?: string
   range: any[]
 }

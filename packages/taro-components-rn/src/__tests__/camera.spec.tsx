@@ -15,6 +15,23 @@ describe('Camera', () => {
   })
 })
 
+it('dispatches recording interruptions to the mounted camera only', async () => {
+  const { QueryContext, QueryScope } = require('../query')
+  const scope = new QueryScope()
+  const onStop = jest.fn()
+  require('expo-camera').Camera.requestCameraPermissionsAsync.mockResolvedValueOnce({ granted: true })
+  const screen = render(<QueryContext.Provider value={scope}>
+    <_Camera id='main' onStop={onStop} />
+  </QueryContext.Provider>)
+  await waitFor(() => expect(screen.UNSAFE_getByType(_Camera).instance.state.hasPermission).toBe(true))
+  const handle = scope.cameraLocator('main')()
+  handle.recordingInterrupted()
+  expect(onStop).toHaveBeenCalledTimes(1)
+  screen.unmount()
+  handle.recordingInterrupted()
+  expect(onStop).toHaveBeenCalledTimes(1)
+})
+
 it('unregisters the camera on page exit and reports denied access', async () => {
   const { QueryContext, QueryScope } = require('../query')
   const scope = new QueryScope()

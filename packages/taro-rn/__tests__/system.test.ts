@@ -1,9 +1,20 @@
 import { getSystemInfo } from '../src/lib/getSystemInfo'
 import { getSystemInfoSync } from '../src/lib/getSystemInfoSync'
+import { PixelRatio } from 'react-native'
+import { getAppBaseInfo } from '../src/lib/getAppBaseInfo'
 
 const Taro = { getSystemInfo, getSystemInfoSync }
 
 describe('system', () => {
+  it('separates the scaled font size in px from the unitless scale', async () => {
+    const scale = jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(1.25)
+    try {
+      const expected = { fontSizeSetting: 20, fontSizeScaleFactor: 1.25 }
+      expect(getAppBaseInfo()).toMatchObject(expected)
+      expect(getSystemInfoSync()).toMatchObject(expected)
+      await expect(getSystemInfo({})).resolves.toMatchObject(expected)
+    } finally { scale.mockRestore() }
+  })
   describe('getSystemInfoSync', () => {
     test('能同步返回正确的系统信息', () => {
       const expectRes = {

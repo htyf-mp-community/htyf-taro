@@ -25,7 +25,7 @@ module.exports = async function checkBleLink(read, protocol) {
     const received = []
     const log = []
     const api = {
-      canIUse: key => key === 'onBLEPeripheralConnectionStateChanged' ? isAndroid : !isAndroid,
+      canIUse: key => key === 'onBLEPeripheralConnectionStateChanged' ? isAndroid : true,
       async openBluetoothAdapter(opts) { log.push(opts.mode || 'central') },
       async closeBluetoothAdapter() { log.push('close') }
     }
@@ -45,6 +45,12 @@ module.exports = async function checkBleLink(read, protocol) {
     return state
   }
 
+  const legacy = phone('peripheral', false)
+  legacy.api.canIUse = () => false
+  await legacy.link.start()
+  assert.match(legacy.reason, /不支持定向蓝牙通知/)
+  assert(!legacy.log.includes('peripheral'))
+
   for (const mode of ['android', 'ios', 'closeHost', 'closeClient', 'expire']) {
     const androidHost = mode === 'android' || mode === 'closeHost'
     const host = phone('peripheral', androidHost)
@@ -62,9 +68,10 @@ module.exports = async function checkBleLink(read, protocol) {
       },
       async startAdvertising({ advertiseRequest }) { advertising = advertiseRequest.serviceUuids },
       async stopAdvertising() { advertising = null },
-      async writeCharacteristicValue({ callbackId, needNotify, value }) {
+      async writeCharacteristicValue({ callbackId, needNotify, value, peerId }) {
         assert(value.byteLength <= 20)
         if (!needNotify) { assert.equal(callbackId, ++replies); return }
+        assert.equal(peerId, 'paired')
         client.handlers.BLECharacteristicValueChange({ ...target, value })
       },
       async close() { host.log.push('server closed') }
@@ -94,7 +101,8 @@ module.exports = async function checkBleLink(read, protocol) {
       async notifyBLECharacteristicValueChange(opts) { assert.deepEqual(opts, { ...target, state: true }); client.log.push('notify') },
       async writeBLECharacteristicValue({ value, ...opts }) {
         assert.deepEqual(opts, { ...target, writeType: 'write' })
-        write({ callbackId: ++callbackId, value })
+        write({ callbackId: ++callbackId, value, peerId: 'paired' })
+        if (!host.log.includes('ready')) write({ callbackId: ++callbackId, value, peerId: 'other' })
       },
       async closeBLEConnection() { client.log.push('disconnect') }
     })
@@ -120,6 +128,10 @@ module.exports = async function checkBleLink(read, protocol) {
       assert.deepEqual(host.log, ['peripheral', 'ready'])
       assert.equal(advertising, null)
       client.handlers.BLECharacteristicValueChange({ ...target, deviceId: 'other', value: packets('foreign')[0] })
+      write({ callbackId: ++callbackId, peerId: 'other', value: packets('unrelated')[0] })
+      unsubscribed({ peerId: 'other' })
+      await tick()
+      assert.deepEqual(host.received, [])
       const sending = client.link.send(long)
       assert.equal(await client.link.send('duplicate'), false)
       assert(await sending)
@@ -131,8 +143,7 @@ module.exports = async function checkBleLink(read, protocol) {
       if (mode === 'closeHost') await host.link.close()
       else if (mode === 'closeClient') await client.link.close()
       else {
-        if (androidHost) host.handlers.BLEPeripheralConnectionStateChanged({ connected: false })
-        else unsubscribed()
+        unsubscribed({ peerId: 'paired' })
         client.handlers.BLEConnectionStateChange({ deviceId, connected: false })
       }
       await tick()

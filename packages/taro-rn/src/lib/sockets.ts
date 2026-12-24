@@ -11,6 +11,9 @@ export function createSocketApi () {
   const errors = events<Taro.onSocketError.CallbackResult>()
   const closes = events<Taro.onSocketClose.CallbackResult>()
   let primary: SocketTask | undefined
+  // close() releases the slot before the native close event. Keep its owner
+  // until a replacement takes over, even if that replacement also closes.
+  let globalSocketId = 0
 
   function connectSocket (opts: Taro.connectSocket.Option) {
     let task: SocketTask
@@ -36,13 +39,13 @@ export function createSocketApi () {
       })
     }
     active.add(task)
-    const isPrimary = !primary
-    if (isPrimary) {
+    if (!primary) {
       primary = task
-      task.onOpen(opens.emit)
-      task.onMessage(messages.emit)
-      task.onError(errors.emit)
-      task.onClose(closes.emit)
+      globalSocketId = task.socketTaskId
+      task.onOpen(event => { if (primary === task) opens.emit(event) })
+      task.onMessage(event => { if (primary === task) messages.emit(event) })
+      task.onError(event => { if (primary === task) errors.emit(event) })
+      task.onClose(event => { if (globalSocketId === task.socketTaskId) closes.emit(event) })
     }
     task._destroyWhenClose = () => {
       active.delete(task)

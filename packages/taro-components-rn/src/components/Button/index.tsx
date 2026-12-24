@@ -46,6 +46,7 @@ import ladingPng from '../../assets/loading.png'
 import loadingWarnPng from '../../assets/loading-warn.png'
 import { extracteTextStyle, noop } from '../../utils'
 import { QueryContext } from '../../query'
+import { LabelTarget } from '../Label/target'
 import { dispatchTouch, getWxAppEvent } from '../hooks/useClickable'
 import { OpenTap } from '../hooks/OpenTap'
 import { ButtonProps, ButtonState } from './PropsType'
@@ -102,7 +103,7 @@ const Loading = (props: { type: ButtonProps['type'], hasSibling: boolean }) => {
 const ButtonView = React.forwardRef<View, React.ComponentProps<typeof View> & AnimationProps>((props, ref) =>
   <View {...useAnimation(props)} ref={ref} />)
 
-class _Button extends React.Component<ButtonProps, ButtonState> {
+class _Button extends LabelTarget<ButtonProps, ButtonState> {
   static displayName = '_Button'
   static defaultProps = {
     size: 'default',
@@ -142,6 +143,7 @@ class _Button extends React.Component<ButtonProps, ButtonState> {
   }
 
   componentWillUnmount():void {
+    super.componentWillUnmount()
     this.removed = true
     clearTimeout(this.pressOutTimer)
     clearTimeout(this.pressInTimer)
@@ -217,10 +219,7 @@ class _Button extends React.Component<ButtonProps, ButtonState> {
     }
   }
 
-  _simulateNativePress = (evt: GestureResponderEvent): void => {
-    const node = this.$touchable.current
-    node && node.props.onPress && node.props.onPress(evt)
-  }
+  _simulateNativePress = (): void => { this.onPress() }
 
   render(): React.ReactNode {
     const {

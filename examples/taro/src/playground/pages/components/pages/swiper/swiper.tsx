@@ -85,7 +85,6 @@ export default class PageView extends React.Component<IProps, IState> {
   };
 
   setDuration = e => {
-    console.log(this);
     this.setState({
       duration: e.detail.value
     });
@@ -114,17 +113,14 @@ export default class PageView extends React.Component<IProps, IState> {
             <View className="example-body">
               <Swiper
                 className="swiper-list"
-                // @ts-ignore
-                slideMult="10"
                 indicatorColor="#999"
                 indicatorActiveColor="#333"
                 current={current}
-                duration={1}
+                duration={duration}
                 interval={interval}
                 circular={isCircular}
                 autoplay={isAutoplay}
                 indicatorDots={hasIndicatorDots}
-                preMargin="200"
               >
                 <SwiperItem>
                   <View className="demo-text-1">
@@ -204,15 +200,13 @@ export default class PageView extends React.Component<IProps, IState> {
             <View className="example-body">
               <Swiper
                 className="swiper-list test-h"
-                // @ts-ignore
-                slideMult="10"
+                duration={duration}
                 indicatorColor="#999"
                 indicatorActiveColor="#333"
                 vertical
                 circular={verticalIsCircular}
                 indicatorDots={verticalHasIndicatorDots}
                 autoplay={verticalIsAutoplay}
-                preMargin="80"
                 style={{
                   backgroundColor: '#fff'
                 }}
